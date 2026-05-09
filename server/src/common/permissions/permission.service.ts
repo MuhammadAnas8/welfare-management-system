@@ -93,6 +93,44 @@ export class PermissionService {
   }
 
   /**
+   * Calculate a flat permissions object for frontend usage
+   */
+  getPermissions(user: User) {
+    const isGlobalAdmin = this.isGlobalAdmin(user);
+    const isGlobalEditor = user.global_role === GlobalRole.EDITOR;
+    
+    const hasBranchAdmin = (user.user_branch_roles || []).some(
+      (r) => r.branch_role === BranchRole.ADMIN,
+    );
+    const hasBranchEditor = (user.user_branch_roles || []).some(
+      (r) => r.branch_role === BranchRole.EDITOR,
+    );
+
+    return {
+      // User Management: HO Admins or Branch Admins
+      can_manage_users: isGlobalAdmin || hasBranchAdmin,
+      
+      // Branch Management: HO Admins only
+      can_manage_branches: isGlobalAdmin,
+      
+      // Expenses: HO Admins (HO funds) or Branch Admins (Local funds)
+      can_approve_expenses: isGlobalAdmin || hasBranchAdmin,
+      
+      // Visibility: HO roles see everything
+      can_view_all_branches: isGlobalAdmin || isGlobalEditor,
+      
+      // Reports: HO roles or Branch Admins
+      can_generate_reports: isGlobalAdmin || isGlobalEditor || hasBranchAdmin,
+      
+      // Financial Integrity: HO Admins or Branch Admins can void
+      can_void_records: isGlobalAdmin || hasBranchAdmin,
+
+      // Transactional: Admins and Editors (HO or Branch)
+      can_create_records: isGlobalAdmin || hasBranchAdmin || hasBranchEditor,
+    };
+  }
+
+  /**
    * Specialized check for User updates
    */
   canUpdateUser(

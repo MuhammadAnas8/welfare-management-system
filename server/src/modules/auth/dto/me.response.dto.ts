@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { UserPermissionsDto } from './auth-response.dto.js';
 
 export class UserBranchRoleDto {
   @ApiProperty()
@@ -29,4 +30,7 @@ export class MeResponseDto {
 
   @ApiProperty({ type: [UserBranchRoleDto] })
   branches!: UserBranchRoleDto[];
+
+  @ApiProperty({ type: UserPermissionsDto })
+  permissions!: UserPermissionsDto;
 }

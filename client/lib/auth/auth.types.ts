@@ -23,3 +23,21 @@ export type UserProfile = {
   }>;
   permissions: UserPermissions;
 };
+
+export interface LoginDto {
+  email: string;
+  password: string;
+}
+
+export interface SignupDto {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface AuthResponse extends UserProfile {
+  message?: string;
+  accessToken?: string;
+  refreshToken?: string;
+  expiresAt?: number;
+}

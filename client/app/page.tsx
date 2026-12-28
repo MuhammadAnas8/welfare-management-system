@@ -1,7 +1,5 @@
-import Image from "next/image";
+import { redirect } from "next/navigation";
 
-export default function Home() {
-  return (
-   <h1 className="text-2xl font-bold">Welcome to Welfare!</h1>
-  );
+export default function RootPage() {
+  redirect("/dashboard");
 }

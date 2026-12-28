@@ -14,9 +14,14 @@ import {
   LogOut,
   User as UserIcon,
   ChevronsUpDown,
+  LucideIcon,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { usePermissions } from "@/hooks/use-permissions";
+import { useAuthStore } from "@/lib/auth/auth.store";
+import { useIsMounted } from "@/hooks/use-is-mounted";
+import { UserPermissions } from "@/lib/auth/auth.types";
 
 import {
   Sidebar,
@@ -30,7 +35,6 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarGroupContent,
-  useSidebar,
 } from "@/components/ui/sidebar";
 import {
   DropdownMenu,
@@ -42,7 +46,19 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
-const navGroups = [
+interface NavItem {
+  title: string;
+  url: string;
+  icon: LucideIcon;
+  permission?: keyof UserPermissions;
+}
+
+interface NavGroup {
+  label?: string;
+  items: NavItem[];
+}
+
+const navGroups: NavGroup[] = [
   {
     label: "Main",
     items: [
@@ -75,11 +91,13 @@ const navGroups = [
         title: "Branches",
         url: "/branches",
         icon: Building2,
+        permission: "can_manage_branches",
       },
       {
         title: "Users",
         url: "/users",
         icon: Users,
+        permission: "can_manage_users",
       },
     ],
   },
@@ -90,11 +108,13 @@ const navGroups = [
         title: "Reports",
         url: "/reports",
         icon: FileBarChart,
+        permission: "can_generate_reports",
       },
       {
         title: "Audit Logs",
         url: "/audit",
         icon: ShieldCheck,
+        permission: "can_manage_branches",
       },
     ],
   },
@@ -102,13 +122,16 @@ const navGroups = [
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { openMobile, setOpenMobile } = useSidebar();
+  const { can } = usePermissions();
+  const { user, logout } = useAuthStore();
+  const isMounted = useIsMounted();
 
-  const handleMobileNavClick = () => {
-    if (openMobile) {
-      setOpenMobile(false);
-    }
-  };
+  const filteredGroups = navGroups.map(group => ({
+    ...group,
+    items: group.items.filter(item => !item.permission || can(item.permission))
+  })).filter(group => group.items.length > 0);
+
+  if (!isMounted) return null;
 
   return (
     <Sidebar collapsible="icon" className="border-r border-sidebar-border bg-sidebar">
@@ -129,7 +152,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="gap-0 py-4 scrollbar-hide">
-        {navGroups.map((group) => (
+        {filteredGroups.map((group) => (
           <SidebarGroup key={group.label} className="group-data-[collapsible=icon]:px-0">
             <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-sidebar-foreground/30 group-data-[collapsible=icon]:hidden">
               {group.label}
@@ -154,7 +177,7 @@ export function AppSidebar() {
                             : "text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground"
                         )}
                       >
-                        <Link href={item.url} onClick={handleMobileNavClick}>
+                        <Link href={item.url}>
                           <item.icon className={cn("size-5 shrink-0", isActive && "text-primary")} />
                           <span className="text-sm group-data-[collapsible=icon]:hidden">{item.title}</span>
                           {isActive && (
@@ -174,7 +197,7 @@ export function AppSidebar() {
       <SidebarFooter className="border-t border-sidebar-border/50 p-2 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:h-16 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:justify-center">
         <SidebarMenu className="group-data-[collapsible=icon]:px-0">
           <SidebarMenuItem>
-            <DropdownMenu modal={false}>
+            <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <SidebarMenuButton
                   size="lg"
@@ -182,15 +205,15 @@ export function AppSidebar() {
                 >
                   <Avatar className="size-8 rounded-lg border border-sidebar-border">
                     <AvatarFallback className="rounded-lg bg-primary/10 text-xs font-bold text-primary">
-                      MA
+                      {user?.full_name?.[0] || user?.name?.[0] || 'U'}
                     </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                     <span className="truncate font-semibold text-sidebar-foreground">
-                      Muhammad Anas
+                      {user?.full_name || user?.name || 'User'}
                     </span>
                     <span className="truncate text-xs text-sidebar-foreground/50">
-                      Branch Admin
+                      {user?.global_role?.replace('_', ' ')}
                     </span>
                   </div>
                   <ChevronsUpDown className="ml-auto size-4 text-sidebar-foreground/50 group-data-[collapsible=icon]:hidden" />
@@ -198,7 +221,7 @@ export function AppSidebar() {
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 className="w-56 rounded-lg"
-                side="top"
+                side="right"
                 align="end"
                 sideOffset={12}
               >
@@ -206,13 +229,13 @@ export function AppSidebar() {
                   <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
                     <Avatar className="size-8 rounded-lg">
                       <AvatarFallback className="rounded-lg bg-primary/10 text-xs font-bold text-primary">
-                        MA
+                        {user?.full_name?.[0] || user?.name?.[0] || 'U'}
                       </AvatarFallback>
                     </Avatar>
                     <div className="grid flex-1 text-left text-sm leading-tight">
-                      <span className="truncate font-semibold">Muhammad Anas</span>
+                      <span className="truncate font-semibold">{user?.full_name || user?.name}</span>
                       <span className="truncate text-xs text-muted-foreground">
-                        anas@seri.org
+                        {user?.email}
                       </span>
                     </div>
                   </div>
@@ -231,7 +254,10 @@ export function AppSidebar() {
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer">
+                <DropdownMenuItem 
+                  onClick={() => logout()}
+                  className="text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
+                >
                   <LogOut className="mr-2 size-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
 import "./globals.css";
+import { Toaster } from "sonner";
 
 const manrope = Manrope({
     subsets: ["latin"],
@@ -18,7 +19,10 @@ export default function RootLayout({
       lang="en"
       className={` h-full antialiased ${manrope.variable} bg-background text-foreground`}
     >
-      <body className={`min-h-full flex flex-col ${manrope.variable}`}>{children}</body>
+      <body className={`min-h-full flex flex-col ${manrope.variable}`}>
+        {children}
+        <Toaster position="top-right" richColors />
+      </body>
     </html>
   );
 }

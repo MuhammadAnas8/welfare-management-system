@@ -2,6 +2,7 @@
 
 import type { ColumnDef } from "@tanstack/react-table";
 
+import { RecordRow } from "@/components/shared/record-row";
 import { StatusBadge, type Status } from "@/components/shared/status-badge";
 import { DataTable } from "@/components/tables/data-table";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -51,6 +52,14 @@ export function DashboardRecentDonations() {
       columns={columns}
       data={donations}
       getRowId={(row) => row.id}
+      renderMobileRow={(row) => (
+        <RecordRow
+          title={row.donor}
+          subtitle={`${row.type} · ${formatDate(row.date)}`}
+          value={formatCurrency(row.amount)}
+          badge={<StatusBadge status={row.status} />}
+        />
+      )}
     />
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -38,7 +38,12 @@ interface DataTableProps<TData> {
   description?: string;
   actions?: React.ReactNode;
 
+  /** Row content on small screens; use RecordRow. Without it, every column is listed. */
+  renderMobileRow?: (row: TData) => React.ReactNode;
+
   isLoading?: boolean;
+  /** Dims the rows while the next page loads */
+  isRefreshing?: boolean;
   error?: unknown;
   onRetry?: () => void;
   empty?: {
@@ -62,13 +67,16 @@ export function DataTable<TData>({
   title,
   description,
   actions,
+  renderMobileRow,
   isLoading = false,
+  isRefreshing = false,
   error,
   onRetry,
   empty = { title: "No records found" },
   pagination,
   onPageChange,
 }: DataTableProps<TData>) {
+  const topRef = useRef<HTMLDivElement>(null);
   const [sorting, setSorting] = useState<SortingState>([]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -95,17 +103,21 @@ export function DataTable<TData>({
 
     return (
       <>
-        <ul className="divide-y divide-border md:hidden">
-          {rows.map((row) => (
-            <li key={row.id} className="space-y-2 p-4">
-              {row.getVisibleCells().map((cell) => (
-                <MobileCell key={cell.id} cell={cell} />
-              ))}
-            </li>
-          ))}
+        <ul className="divide-y divide-border @4xl:hidden">
+          {rows.map((row) =>
+            renderMobileRow ? (
+              <li key={row.id}>{renderMobileRow(row.original)}</li>
+            ) : (
+              <li key={row.id} className="space-y-2 p-4">
+                {row.getVisibleCells().map((cell) => (
+                  <MobileCell key={cell.id} cell={cell} />
+                ))}
+              </li>
+            )
+          )}
         </ul>
 
-        <div className="hidden md:block">
+        <div className="hidden @4xl:block">
           <Table>
             <TableHeader className="bg-muted/50">
               {table.getHeaderGroups().map((headerGroup) => (
@@ -177,12 +189,27 @@ export function DataTable<TData>({
   }
 
   return (
-    <SectionCard title={title} description={description} actions={actions}>
-      {renderBody()}
-      {pagination && onPageChange && !isLoading && !error && (
-        <DataTablePagination meta={pagination} onPageChange={onPageChange} />
-      )}
-    </SectionCard>
+    // The layout depends on the space available, not the screen, because the
+    // sidebar takes a large part of a tablet
+    <div ref={topRef} className="@container scroll-mt-18">
+      <SectionCard title={title} description={description} actions={actions}>
+        <div
+          aria-busy={isRefreshing}
+          className={cn("transition-opacity", isRefreshing && "opacity-50")}
+        >
+          {renderBody()}
+        </div>
+        {pagination && onPageChange && !isLoading && !error && (
+          <DataTablePagination
+            meta={pagination}
+            onPageChange={(page) => {
+              onPageChange(page);
+              topRef.current?.scrollIntoView({ block: "nearest" });
+            }}
+          />
+        )}
+      </SectionCard>
+    </div>
   );
 }
 
@@ -194,7 +221,13 @@ function MobileCell<TData>({ cell }: { cell: Cell<TData, unknown> }) {
   return (
     <div className="flex items-start justify-between gap-4 text-sm">
       {label && <span className="shrink-0 text-muted-foreground">{label}</span>}
-      <div className={cn("min-w-0 break-words tabular-nums", label && "text-right")}>
+      <div
+        className={cn(
+          "min-w-0 break-words tabular-nums",
+          label && "text-right",
+          !label && cell.column.columnDef.meta?.align === "right" && "ml-auto"
+        )}
+      >
         {flexRender(cell.column.columnDef.cell, cell.getContext())}
       </div>
     </div>

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { ComingSoon } from "@/components/shared/coming-soon";
+import { DonationsView } from "@/features/donations/components/donations-view";
 
 export const metadata: Metadata = { title: "Donations" };
 
 export default function DonationsPage() {
-  return <ComingSoon title="Donations" description="Record and review donations." />;
+  return <DonationsView />;
 }

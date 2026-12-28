@@ -56,7 +56,7 @@ export function FormField<TValues extends FieldValues, TOutput = TValues>({
   const messageId = `${id}-message`;
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className={cn("grid gap-2", className)}>
       <Label htmlFor={id}>
         {label}
         {required && (

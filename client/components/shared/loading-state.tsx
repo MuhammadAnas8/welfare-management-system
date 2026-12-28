@@ -32,17 +32,17 @@ export function LoadingState({ rows = 4, variant = "cards" }: LoadingStateProps)
 
   return (
     <div
-      className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4"
       role="status"
       aria-label="Loading"
     >
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="space-y-3 rounded-xl border border-border bg-card p-4 md:p-5"
+          className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4 lg:p-5"
         >
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-8 w-36" />
+          <Skeleton className="h-4 w-20 sm:w-28" />
+          <Skeleton className="h-7 w-full max-w-36" />
         </div>
       ))}
     </div>

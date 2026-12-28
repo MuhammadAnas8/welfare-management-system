@@ -3,6 +3,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppHeader } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
 import { ContentContainer } from "./content-container";
+import { MobileTabBar } from "./mobile-tab-bar";
 import { SessionGuard } from "./session-guard";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -14,6 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <ContentContainer>
           <SessionGuard>{children}</SessionGuard>
         </ContentContainer>
+        <MobileTabBar />
       </SidebarInset>
     </SidebarProvider>
   );

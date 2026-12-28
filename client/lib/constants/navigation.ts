@@ -17,6 +17,8 @@ export interface NavItem {
   icon: LucideIcon;
   /** Hides the link and blocks the page for users without it */
   permission?: keyof UserPermissions;
+  /** Shows in the bottom tab bar on phones. Keep it to four: "More" is the fifth. */
+  isTab?: boolean;
 }
 
 export interface NavGroup {
@@ -27,13 +29,20 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Main",
-    items: [{ title: "Dashboard", url: "/dashboard", icon: LayoutDashboard }],
+    items: [
+      {
+        title: "Dashboard",
+        url: "/dashboard",
+        icon: LayoutDashboard,
+        isTab: true,
+      },
+    ],
   },
   {
     label: "Operations",
     items: [
-      { title: "Donations", url: "/donations", icon: HandCoins },
-      { title: "Expenses", url: "/expenses", icon: Receipt },
+      { title: "Donations", url: "/donations", icon: HandCoins, isTab: true },
+      { title: "Expenses", url: "/expenses", icon: Receipt, isTab: true },
     ],
   },
   {
@@ -44,6 +53,7 @@ export const NAV_GROUPS: NavGroup[] = [
         url: "/branches",
         icon: Building2,
         permission: "can_manage_branches",
+        isTab: true,
       },
       {
         title: "Users",
@@ -74,6 +84,16 @@ export const NAV_GROUPS: NavGroup[] = [
 
 export function isActiveRoute(pathname: string, url: string) {
   return pathname === url || pathname.startsWith(`${url}/`);
+}
+
+/** Pages that are only linked from the user menu */
+const USER_PAGES: Record<string, string> = {
+  "/profile": "Profile",
+  "/settings": "Settings",
+};
+
+export function getPageTitle(pathname: string) {
+  return findNavItem(pathname)?.title ?? USER_PAGES[pathname] ?? "Seri Welfare";
 }
 
 export function findNavItem(pathname: string) {

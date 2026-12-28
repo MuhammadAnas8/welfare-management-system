@@ -119,6 +119,11 @@
 }
 
 
+/* Space for the phone's home indicator */
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -128,5 +133,21 @@
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* No double-tap zoom delay on controls; pinch zoom still works */
+  a,
+  button,
+  [role="button"],
+  [role="combobox"] {
+    touch-action: manipulation;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

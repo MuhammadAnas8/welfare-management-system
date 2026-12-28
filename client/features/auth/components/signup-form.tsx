@@ -2,11 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Lock, Mail, User } from "lucide-react";
+import { Mail, User } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { FormInput } from "@/components/forms/form-input";
+import { FormPasswordInput } from "@/components/forms/form-password-input";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { getApiErrorMessage } from "@/lib/api/error";
 import { authService } from "@/services/auth.service";
@@ -57,14 +58,12 @@ export function SignupForm() {
         autoComplete="email"
         icon={Mail}
       />
-      <FormInput
+      <FormPasswordInput
         control={control}
         name="password"
         label="Password"
         description="At least 6 characters"
-        type="password"
         autoComplete="new-password"
-        icon={Lock}
       />
       <SubmitButton isSubmitting={isSubmitting} className="w-full">
         Create account

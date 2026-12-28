@@ -280,16 +280,29 @@ Never remove focus outlines without replacement.
 
 # Mobile Responsiveness
 
-The application must remain usable on:
-- mobile
-- tablet
-- desktop
+Phones are the main device. Design the phone screen first, then add to it for
+tablet and desktop.
 
-Sidebar should collapse properly.
+Navigation:
+- the bottom tab bar holds the four main pages (`isTab` in `navigation.ts`); "More" opens the full menu
+- the page's main action goes in `PageHeader`'s `primaryAction`, which floats within thumb reach on phones
+- the header bar shows the page title on phones, so do not repeat it
 
-Tables should support overflow handling.
+Touch:
+- every control is at least 44px high and wide on touch screens; the `ui/` components already are, so do not shrink them
+- nothing may depend on hover
+- input text is at least 16px on touch screens, or iOS zooms in
+- use the right keyboard: `type="tel"`, `type="email"`, `inputMode="decimal"`
 
-Forms should stack vertically on mobile.
+Lists and forms:
+- give every `DataTable` a `renderMobileRow` using `RecordRow`: title, one line of context, and the amount
+- tapping a row opens its details, and the row's actions live there
+- use `FormDialog` for forms and details: a bottom sheet on phones, a dialog on larger screens
+- put buttons in `DialogFooter`, which stays visible while the form scrolls
+- forms are one column on phones
+
+Before calling a screen done, look at it at 320px, 390px, 768px and 1280px, with
+a long name and a large amount. No sideways scrolling, and nothing important cut off.
 
 ---
 
@@ -435,7 +448,12 @@ Use these before writing anything new.
 |---|---|
 | Page title and actions | `components/shared/page-header` |
 | Card or section | `components/shared/section-card` |
-| Table (sorting, pagination, mobile cards, all states) | `components/tables/data-table` |
+| Table (sorting, pagination, all states) | `components/tables/data-table` |
+| A table's row on phones | `components/shared/record-row` |
+| A record's details | `components/shared/detail-list` inside `FormDialog` |
+| Form or details popup | `components/forms/form-dialog` |
+| Void with a reason | `components/forms/void-dialog` |
+| Branch filter | `features/branches/components/branch-filter` |
 | Form fields | `components/forms/*`; build new ones on `form-field` |
 | Loading / empty / error | `components/shared/{loading,empty,error}-state` |
 | Status | `components/shared/status-badge` |
@@ -460,6 +478,7 @@ const { data, isLoading, error, refetch } = useBranches({ page });
   columns={columns}
   data={data?.data}
   getRowId={(row) => row.id}
+  renderMobileRow={(row) => <RecordRow title={row.name} subtitle={row.currency_code} />}
   isLoading={isLoading}
   error={error}
   onRetry={refetch}

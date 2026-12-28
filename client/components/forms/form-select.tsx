@@ -22,12 +22,15 @@ interface FormSelectProps<TValues extends FieldValues, TOutput>
   options: SelectOption[];
   placeholder?: string;
   disabled?: boolean;
+  /** Runs after the form value is updated */
+  onValueChange?: (value: string) => void;
 }
 
 export function FormSelect<TValues extends FieldValues, TOutput = TValues>({
   options,
   placeholder = "Select an option",
   disabled,
+  onValueChange,
   ...fieldProps
 }: FormSelectProps<TValues, TOutput>) {
   return (
@@ -36,7 +39,12 @@ export function FormSelect<TValues extends FieldValues, TOutput = TValues>({
         <Select
           name={field.name}
           value={field.value ?? ""}
-          onValueChange={field.onChange}
+          onValueChange={(value) => {
+            // Radix can emit "" while the options are changing
+            if (!value) return;
+            field.onChange(value);
+            onValueChange?.(value);
+          }}
           disabled={disabled}
         >
           <SelectTrigger

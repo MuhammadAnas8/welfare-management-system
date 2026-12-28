@@ -40,7 +40,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border md:h-16">
+      <SidebarHeader className="h-14 justify-center border-b border-sidebar-border">
         <div className="flex items-center gap-3 px-1 group-data-[collapsible=icon]:px-0">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
             <Building2 className="size-5" />
@@ -68,7 +68,7 @@ export function AppSidebar() {
                       asChild
                       tooltip={item.title}
                       isActive={isActiveRoute(pathname, item.url)}
-                      className="h-10 text-sidebar-foreground/80 data-active:text-sidebar-primary"
+                      className="h-11 md:h-10 md:pointer-coarse:h-11 text-sidebar-foreground/80 data-active:text-sidebar-primary"
                     >
                       <Link href={item.url} onClick={() => setOpenMobile(false)}>
                         <item.icon />
@@ -83,7 +83,7 @@ export function AppSidebar() {
         ))}
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border">
+      <SidebarFooter className="border-t border-sidebar-border pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <SidebarMenu>
           <SidebarMenuItem>
             <UserMenu />

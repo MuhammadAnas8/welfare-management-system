@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 
 import { AppProviders } from "@/providers/app-providers";
@@ -16,6 +16,15 @@ export const metadata: Metadata = {
     template: "%s | Seri Welfare",
   },
   description: "Village Welfare Management System",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  // Keeps sheet buttons above the on-screen keyboard where supported
+  interactiveWidget: "resizes-content",
+  themeColor: "#f6fcf9",
 };
 
 export default function RootLayout({

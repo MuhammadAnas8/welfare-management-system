@@ -64,7 +64,8 @@ export interface CreateDonationInput {
 
 export interface UpdateDonationInput {
   donor_name?: string;
-  donor_phone?: string;
+  /** null clears it */
+  donor_phone?: string | null;
   amount?: number;
   currency?: CurrencyCode;
 }

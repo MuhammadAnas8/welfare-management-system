@@ -18,6 +18,18 @@ export function useBranches(params?: PaginationParams) {
   });
 }
 
+/** Every branch, for dropdowns and filters. 100 is the most the server returns. */
+export function useAllBranches() {
+  const params = { limit: 100 };
+
+  return useQuery({
+    queryKey: QUERY_KEYS.branches.list(params),
+    queryFn: () => branchesService.list(params),
+    staleTime: 5 * 60_000,
+    select: (response) => response.data,
+  });
+}
+
 export function useBranch(id: string) {
   return useQuery({
     queryKey: QUERY_KEYS.branches.detail(id),

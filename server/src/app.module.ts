@@ -13,6 +13,7 @@ import { BranchesModule } from './modules/branches/branches.module.js';
 import { PermissionModule } from './common/permissions/permission.module.js';
 import { DonationsModule } from './modules/donations/donations.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
+import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 @Module({
   imports: [
     AuthModule,
@@ -23,6 +24,7 @@ import { ExpensesModule } from './modules/expenses/expenses.module.js';
     PermissionModule,
     DonationsModule,
     ExpensesModule,
+    DashboardModule,
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 60 }] // 60 requests per minute

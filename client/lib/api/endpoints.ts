@@ -41,6 +41,7 @@ export const API_ENDPOINTS = {
   },
 
   stats: {
+    dashboard: "/dashboard",
     headOffice: "/expenses/stats/ho",
     branch: (branchId: string) => `/expenses/stats/branch/${branchId}`,
   },

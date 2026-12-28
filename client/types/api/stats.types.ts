@@ -1,5 +1,43 @@
 import type { ExpenseStatus } from "./expenses.types";
 
+/** All amounts are in PKR, except where noted */
+export interface DashboardStats {
+  /** donations_total - sent_to_ho - spent_total */
+  available: number;
+  donations_total: number;
+  spent_total: number;
+  /** Always 0 organisation-wide, where the money is still available */
+  sent_to_ho: number;
+  donations_this_month: number;
+  donations_last_month: number;
+  spent_this_month: number;
+  spent_last_month: number;
+  pending_expenses_count: number;
+  pending_expenses_amount: number;
+  pending_transfers_count: number;
+  pending_transfers_amount: number;
+  /** null unless the stats cover the whole organisation */
+  head_office_available: number | null;
+  by_currency: CurrencyTotal[];
+  branches: BranchFunds[];
+}
+
+export interface CurrencyTotal {
+  currency: string;
+  count: number;
+  /** In the currency itself */
+  amount: number;
+  /** PKR for one unit */
+  rate: number;
+  pkr: number;
+}
+
+export interface BranchFunds {
+  id: string;
+  name: string;
+  available: number;
+}
+
 /** All amounts are in PKR */
 export interface HeadOfficeStats {
   ho_available_funds: number;

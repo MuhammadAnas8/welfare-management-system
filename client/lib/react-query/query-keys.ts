@@ -22,6 +22,8 @@ export const QUERY_KEYS = {
   expenses: resourceKeys("expenses"),
   stats: {
     all: ["stats"] as const,
+    dashboard: (branchId?: string) =>
+      ["stats", "dashboard", branchId ?? "all"] as const,
     headOffice: ["stats", "head-office"] as const,
     branch: (branchId: string) => ["stats", "branch", branchId] as const,
   },

@@ -24,7 +24,7 @@ export function RecordRow({
     <Comp
       {...(onClick && { type: "button", onClick })}
       className={cn(
-        "flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left",
+        "flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left md:px-5",
         onClick &&
           "outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-muted"
       )}

@@ -18,3 +18,17 @@ export interface User {
   created_at: string;
   branches: UserBranchRole[];
 }
+
+export interface UpdateUserInput {
+  full_name?: string;
+  /** Admins only */
+  is_active?: boolean;
+  /** Admins only */
+  global_role?: GlobalRole;
+}
+
+export interface AssignRoleInput {
+  user_id: string;
+  branch_id: string;
+  branch_role: BranchRole;
+}

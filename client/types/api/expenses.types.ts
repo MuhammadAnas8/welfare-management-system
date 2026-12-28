@@ -1,3 +1,7 @@
+import type { PaginationParams } from "@/lib/api/response";
+
+import type { CurrencyCode } from "./donations.types";
+
 export type ExpenseStatus = "draft" | "pending" | "approved" | "rejected";
 export type FundSource = "local" | "ho";
 
@@ -14,7 +18,7 @@ export interface Expense {
   description: string | null;
   category: string;
   amount: number;
-  currency: string;
+  currency: CurrencyCode;
   fund_source: FundSource;
   status: ExpenseStatus;
   expense_date: string;
@@ -27,3 +31,21 @@ export interface Expense {
   created_at: string;
   updated_at: string;
 }
+
+export interface ExpenseListParams extends PaginationParams {
+  branch_id?: string;
+}
+
+export interface CreateExpenseInput {
+  branch_id: string;
+  title: string;
+  description?: string;
+  category: string;
+  amount: number;
+  currency: CurrencyCode;
+  fund_source: FundSource;
+  /** YYYY-MM-DD, defaults to today */
+  expense_date?: string;
+}
+
+export type UpdateExpenseInput = Partial<CreateExpenseInput>;

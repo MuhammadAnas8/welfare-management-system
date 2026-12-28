@@ -446,13 +446,48 @@ Use these before writing anything new.
 Colors: use `success`, `warning`, `destructive` and `muted` tokens
 (for example `bg-success-muted text-success`). The app is light mode only.
 
+## API Layer
+
+component -> `features/<name>/<name>.queries.ts` -> `services/<name>.service.ts` -> `lib/api/http.ts`
+
+Components only use the query hooks:
+
+```tsx
+const [page, setPage] = useState(1);
+const { data, isLoading, error, refetch } = useBranches({ page });
+
+<DataTable
+  columns={columns}
+  data={data?.data}
+  getRowId={(row) => row.id}
+  isLoading={isLoading}
+  error={error}
+  onRetry={refetch}
+  pagination={data?.meta}
+  onPageChange={setPage}
+/>;
+
+const createBranch = useCreateBranch();
+createBranch.mutate(values, { onSuccess: closeDialog });
+```
+
+Mutations show their own success and error toasts (see `providers/query-provider.tsx`)
+and refresh the affected lists. Do not add `try/catch` or toasts for them.
+
+## Adding an API
+
+1. Types in `types/api/<name>.types.ts`: the response, plus `Create...Input` and `Update...Input`.
+2. URLs in `lib/api/endpoints.ts` and keys in `lib/react-query/query-keys.ts`.
+3. `services/<name>.service.ts` using `http`. No React in here.
+4. Hooks in `features/<name>/<name>.queries.ts`: `meta.successMessage` for the toast, and invalidate every list the change affects.
+
+`services/branches.service.ts` and `features/branches/branches.queries.ts` are the simplest pair to copy.
+
 ## Adding a Page
 
 1. Add the link and its permission to `lib/constants/navigation.ts`. This also blocks the page for other users.
-2. Add the types to `types/api/`, matching the server's response.
-3. Add `services/<name>.service.ts` using `api`, `API_ENDPOINTS` and `ApiResponse` / `PaginatedResponse`.
-4. Add React Query hooks and components in `features/<name>/`, using `QUERY_KEYS`.
-5. Keep `app/(dashboard)/<name>/page.tsx` thin: metadata plus feature components.
+2. Build the components in `features/<name>/components/`, using the query hooks.
+3. Keep `app/(dashboard)/<name>/page.tsx` thin: metadata plus feature components.
 
 Use pnpm, not npm.
 <!-- END:nextjs-agent-rules -->

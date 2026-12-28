@@ -1,17 +1,29 @@
+import type { PaginationParams } from "@/lib/api/response";
+
+export type CurrencyCode =
+  | "AED"
+  | "BHD"
+  | "KWD"
+  | "OMR"
+  | "PKR"
+  | "QAR"
+  | "SAR"
+  | "USD";
+
 export interface Currency {
-  code: string;
+  code: CurrencyCode;
   name: string;
   symbol: string;
   is_active: boolean;
 }
 
-/** Item returned by the donations list */
+/** Item in the donations list. Voided donations are not listed. */
 export interface Donation {
   id: string;
   donor_name: string;
   donor_phone: string | null;
   amount: number;
-  currency: string;
+  currency: CurrencyCode;
   branch_id: string;
   branch_name: string;
   created_by: string;
@@ -19,20 +31,40 @@ export interface Donation {
   created_at: string;
 }
 
-export type TransferStatus = "pending" | "received" | "rejected";
-
-export interface DonationTransfer {
+/** Returned by every other donation endpoint: void details, but no names */
+export interface DonationRecord {
   id: string;
-  from_branch_id: string;
-  to_branch_id: string;
-  amount_original: number;
-  currency_original: string;
-  estimated_pkr: number;
-  received_pkr: number | null;
-  status: TransferStatus;
-  submitted_by: string;
-  received_by: string | null;
-  submitted_at: string;
-  received_at: string | null;
-  notes: string | null;
+  branch_id: string;
+  donor_name: string;
+  donor_phone: string | null;
+  amount: number;
+  currency: CurrencyCode;
+  is_voided: boolean;
+  void_reason: string | null;
+  voided_by: string | null;
+  voided_at: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  /** Editing is blocked after this time; voiding is still allowed */
+  edit_locked_at: string;
+}
+
+export interface DonationListParams extends PaginationParams {
+  branch_id?: string;
+}
+
+export interface CreateDonationInput {
+  branch_id: string;
+  donor_name: string;
+  donor_phone?: string;
+  amount: number;
+  currency: CurrencyCode;
+}
+
+export interface UpdateDonationInput {
+  donor_name?: string;
+  donor_phone?: string;
+  amount?: number;
+  currency?: CurrencyCode;
 }

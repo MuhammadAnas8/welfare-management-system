@@ -1,11 +1,26 @@
 "use client";
 
 import { useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  MutationCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
 import { isAxiosError } from "axios";
+import { toast } from "sonner";
+
+import { getApiErrorMessage } from "@/lib/api/error";
 
 function createQueryClient() {
   return new QueryClient({
+    // Every mutation reports its result here, so components don't have to
+    mutationCache: new MutationCache({
+      onSuccess: (_data, _variables, _context, mutation) => {
+        const message = mutation.meta?.successMessage;
+        if (message) toast.success(message);
+      },
+      onError: (error) => toast.error(getApiErrorMessage(error)),
+    }),
     defaultOptions: {
       queries: {
         staleTime: 30_000,

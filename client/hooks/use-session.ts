@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { authService } from "@/lib/auth/auth.service";
+import { authService } from "@/services/auth.service";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { QUERY_KEYS } from "@/lib/react-query/query-keys";
 

@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { FormInput } from "@/components/forms/form-input";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { getApiErrorMessage } from "@/lib/api/error";
-import { authService } from "@/lib/auth/auth.service";
+import { authService } from "@/services/auth.service";
 
 import { loginSchema, type LoginFormValues } from "../auth.schemas";
 

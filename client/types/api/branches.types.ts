@@ -10,3 +10,16 @@ export interface Branch {
   created_at: string;
   updated_at: string;
 }
+
+export interface CreateBranchInput {
+  name: string;
+  /** Defaults to Pakistan */
+  country?: string;
+  /** Defaults to PKR */
+  currency_code?: string;
+  description?: string;
+}
+
+export interface UpdateBranchInput extends Partial<CreateBranchInput> {
+  is_active?: boolean;
+}

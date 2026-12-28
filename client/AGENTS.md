@@ -424,4 +424,35 @@ Consistency is more important than creativity.
 
 The entire application should feel like:
 one unified professional system.
+
+---
+
+# Existing Building Blocks
+
+Use these before writing anything new.
+
+| Need | Use |
+|---|---|
+| Page title and actions | `components/shared/page-header` |
+| Card or section | `components/shared/section-card` |
+| Table (sorting, pagination, mobile cards, all states) | `components/tables/data-table` |
+| Form fields | `components/forms/*`; build new ones on `form-field` |
+| Loading / empty / error | `components/shared/{loading,empty,error}-state` |
+| Status | `components/shared/status-badge` |
+| Money, dates, numbers | `lib/format` |
+| Show or hide by permission | `<Can>` or `usePermissions()` |
+| Log out | `useLogout()` |
+
+Colors: use `success`, `warning`, `destructive` and `muted` tokens
+(for example `bg-success-muted text-success`). The app is light mode only.
+
+## Adding a Page
+
+1. Add the link and its permission to `lib/constants/navigation.ts`. This also blocks the page for other users.
+2. Add the types to `types/api/`, matching the server's response.
+3. Add `services/<name>.service.ts` using `api`, `API_ENDPOINTS` and `ApiResponse` / `PaginatedResponse`.
+4. Add React Query hooks and components in `features/<name>/`, using `QUERY_KEYS`.
+5. Keep `app/(dashboard)/<name>/page.tsx` thin: metadata plus feature components.
+
+Use pnpm, not npm.
 <!-- END:nextjs-agent-rules -->

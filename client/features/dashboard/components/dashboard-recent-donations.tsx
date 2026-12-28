@@ -1,69 +1,56 @@
-import {
-  ArrowRight,
-  HandCoins,
-} from "lucide-react";
+"use client";
 
-import { Button } from "@/components/ui/button";
+import type { ColumnDef } from "@tanstack/react-table";
 
+import { StatusBadge, type Status } from "@/components/shared/status-badge";
 import { DataTable } from "@/components/tables/data-table";
-import { StatusBadge } from "@/components/shared/status-badge";
+import { formatCurrency, formatDate } from "@/lib/format";
 
-const donations = [
+interface RecentDonation {
+  id: string;
+  donor: string;
+  type: string;
+  amount: number;
+  date: string;
+  status: Status;
+}
+
+// TODO: placeholder data until the donations API is connected
+const donations: RecentDonation[] = [
+  { id: "1", donor: "Muhammad Ahmad", type: "General Donation", amount: 15000, date: "2026-12-28", status: "approved" },
+  { id: "2", donor: "Ali Hassan", type: "Zakat", amount: 7500, date: "2026-12-27", status: "approved" },
+  { id: "3", donor: "Usman Tariq", type: "Sadqah", amount: 25000, date: "2026-12-26", status: "pending" },
+];
+
+const columns: ColumnDef<RecentDonation>[] = [
+  { accessorKey: "donor", header: "Donor" },
+  { accessorKey: "type", header: "Type" },
   {
-    donor: "Muhammad Ahmad",
-    amount: "₨ 15,000",
-    type: "General Donation",
-    date: "Today",
-    status: "approved" as const,
+    accessorKey: "amount",
+    header: "Amount",
+    meta: { align: "right" },
+    cell: ({ row }) => formatCurrency(row.original.amount),
   },
   {
-    donor: "Ali Hassan",
-    amount: "₨ 7,500",
-    type: "Zakat",
-    date: "Yesterday",
-    status: "approved" as const,
+    accessorKey: "date",
+    header: "Date",
+    cell: ({ row }) => formatDate(row.original.date),
   },
   {
-    donor: "Usman Tariq",
-    amount: "₨ 25,000",
-    type: "Sadqah",
-    date: "2 days ago",
-    status: "pending" as const,
+    accessorKey: "status",
+    header: "Status",
+    cell: ({ row }) => <StatusBadge status={row.original.status} />,
   },
 ];
 
 export function DashboardRecentDonations() {
   return (
-<DataTable
-  title="Recent Donations"
-  description="Latest donation records"
-  data={donations}
-  columns={[
-    {
-      key: "donor",
-      label: "Donor",
-    },
-    {
-      key: "type",
-      label: "Type",
-    },
-    {
-      key: "amount",
-      label: "Amount",
-      align: "right",
-    },
-    {
-      key: "date",
-      label: "Date",
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (value) => (
-        <StatusBadge status={value as any} />
-      ),
-    },
-  ]}
-/>
+    <DataTable
+      title="Recent Donations"
+      description="Latest donation records"
+      columns={columns}
+      data={donations}
+      getRowId={(row) => row.id}
+    />
   );
 }

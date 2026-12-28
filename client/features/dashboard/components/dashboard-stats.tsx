@@ -6,13 +6,15 @@ import {
 } from "lucide-react";
 
 import { StatCard } from "@/components/shared/stat-card";
+import { formatCurrency } from "@/lib/format";
 
+// TODO: placeholder data until the stats API is connected
 export function DashboardStats() {
   return (
-    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatCard
         title="Total Donations"
-        value="₨ 250,000"
+        value={formatCurrency(250000)}
         icon={HandCoins}
         trend={12}
         trendLabel="vs previous month"
@@ -20,7 +22,7 @@ export function DashboardStats() {
 
       <StatCard
         title="Approved Expenses"
-        value="₨ 86,500"
+        value={formatCurrency(86500)}
         icon={Receipt}
         trend={8}
         trendLabel="vs previous month"
@@ -28,7 +30,7 @@ export function DashboardStats() {
 
       <StatCard
         title="Available Funds"
-        value="₨ 163,500"
+        value={formatCurrency(163500)}
         icon={Wallet}
         trend={-4}
         trendLabel="vs previous month"

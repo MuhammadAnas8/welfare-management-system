@@ -1,13 +1,22 @@
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
+
+import { AppProviders } from "@/providers/app-providers";
 import "./globals.css";
-import { Toaster } from "sonner";
 
 const manrope = Manrope({
-    subsets: ["latin"],
-    display: "swap",
-    variable: "--font-sans",
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-sans",
 });
+
+export const metadata: Metadata = {
+  title: {
+    default: "Seri Welfare",
+    template: "%s | Seri Welfare",
+  },
+  description: "Village Welfare Management System",
+};
 
 export default function RootLayout({
   children,
@@ -15,13 +24,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={` h-full antialiased ${manrope.variable} bg-background text-foreground`}
-    >
-      <body className={`min-h-full flex flex-col ${manrope.variable}`}>
-        {children}
-        <Toaster position="top-right" richColors />
+    <html lang="en" className={`${manrope.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <AppProviders>{children}</AppProviders>
       </body>
     </html>
   );

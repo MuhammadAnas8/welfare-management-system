@@ -1,11 +1,12 @@
 import { api } from "@/lib/api/client";
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { ApiResponse } from "@/lib/api/response";
 import { useAuthStore } from "./auth.store";
 import { LoginDto, SignupDto, AuthResponse, UserProfile } from "./auth.types";
 
 export const authService = {
   async login(data: LoginDto): Promise<AuthResponse> {
-    const response = await api.post<ApiResponse<AuthResponse>>("/auth/login", data);
+    const response = await api.post<ApiResponse<AuthResponse>>(API_ENDPOINTS.auth.login, data);
     const { accessToken, ...profile } = response.data.data;
 
     if (!accessToken) {
@@ -19,7 +20,7 @@ export const authService = {
   },
 
   async signup(data: SignupDto): Promise<AuthResponse> {
-    const response = await api.post<ApiResponse<AuthResponse>>("/auth/signup", data);
+    const response = await api.post<ApiResponse<AuthResponse>>(API_ENDPOINTS.auth.signup, data);
     const { accessToken, ...profile } = response.data.data;
 
     // No token means the account still needs email confirmation
@@ -31,15 +32,11 @@ export const authService = {
   },
 
   async getMe(): Promise<UserProfile> {
-    const response = await api.get<ApiResponse<UserProfile>>("/auth/me");
+    const response = await api.get<ApiResponse<UserProfile>>(API_ENDPOINTS.auth.me);
     const currentToken = useAuthStore.getState().token;
     if (currentToken) {
       useAuthStore.getState().setAuth(response.data.data, currentToken);
     }
     return response.data.data;
   },
-
-  logout() {
-    useAuthStore.getState().logout();
-  }
 };

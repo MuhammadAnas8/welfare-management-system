@@ -28,7 +28,7 @@ export function DashboardFilter({
 }: DashboardFilterProps) {
   return (
     <div className="flex items-center gap-2">
-      <div className="hidden items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 md:flex">
+      <div className="hidden items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 md:flex">
         <CalendarDays className="size-4 text-muted-foreground" />
 
         <span className="text-sm font-medium text-muted-foreground">
@@ -42,7 +42,7 @@ export function DashboardFilter({
           onChange(value as DashboardRange)
         }
       >
-        <SelectTrigger className="h-11 w-45 rounded-xl border-border bg-card shadow-sm">
+        <SelectTrigger className="w-45 bg-card">
           <SelectValue placeholder="Select range" />
         </SelectTrigger>
 

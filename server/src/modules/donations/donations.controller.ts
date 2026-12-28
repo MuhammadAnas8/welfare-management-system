@@ -75,7 +75,10 @@ export class DonationsController {
   }
 
   @ApiOperation({ summary: 'Void a donation (Admin only)' })
-  @Roles({ branch: [BranchRole.ADMIN] })
+  @Roles({
+    global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN],
+    branch: [BranchRole.ADMIN],
+  })
   @Patch(':id/void')
   void(
     @Param('id') id: string,
@@ -88,7 +91,10 @@ export class DonationsController {
   // --- Transfers ---
 
   @ApiOperation({ summary: 'Submit funds transfer to Head Office' })
-  @Roles({ branch: [BranchRole.ADMIN] })
+  @Roles({
+    global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN],
+    branch: [BranchRole.ADMIN],
+  })
   @Post('transfers')
   submitTransfer(@Body() dto: CreateTransferDto, @CurrentUser() currentUser: User) {
     return this.donationsService.submitTransfer(dto, currentUser);

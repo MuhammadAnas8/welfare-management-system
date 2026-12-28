@@ -18,9 +18,9 @@ import { JwtAuthGuard } from '../../common/guards/jwt-auth.gurad.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { BranchRole, GlobalRole } from '../users/enums/roles.enum.js';
-import { ApiBearerAuth, ApiOperation, ApiTags, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { User } from '../users/interfaces/user.interface.js';
-import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { BranchFilterDto } from '../../common/dto/branch-filter.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Donations')
@@ -48,14 +48,12 @@ export class DonationsController {
   }
 
   @ApiOperation({ summary: 'List donations with branch filtering and pagination' })
-  @ApiQuery({ name: 'branchId', required: false })
   @Get()
   findAll(
-    @Query() pagination: PaginationDto,
-    @Query('branchId') branchId: string,
+    @Query() query: BranchFilterDto,
     @CurrentUser() currentUser: User,
   ) {
-    return this.donationsService.findAllDonations(currentUser, pagination, branchId);
+    return this.donationsService.findAllDonations(currentUser, query, query.branch_id);
   }
 
   @ApiOperation({ summary: 'Get donation by ID' })
@@ -97,14 +95,12 @@ export class DonationsController {
   }
 
   @ApiOperation({ summary: 'List transfers with branch filtering and pagination' })
-  @ApiQuery({ name: 'branchId', required: false })
   @Get('transfers/history')
   getTransfers(
-    @Query() pagination: PaginationDto,
-    @Query('branchId') branchId: string,
+    @Query() query: BranchFilterDto,
     @CurrentUser() currentUser: User,
   ) {
-    return this.donationsService.getTransfers(currentUser, pagination, branchId);
+    return this.donationsService.getTransfers(currentUser, query, query.branch_id);
   }
 
   @ApiOperation({ summary: 'Confirm received transfer (Head Office Admin only)' })

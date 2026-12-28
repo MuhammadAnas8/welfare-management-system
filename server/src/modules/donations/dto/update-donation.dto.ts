@@ -14,6 +14,7 @@ export class UpdateDonationDto {
   donor_phone?: string;
 
   @ApiPropertyOptional({ example: 5000 })
+  @IsOptional()
   @IsNumber()
   @Min(0)
   amount?: number;

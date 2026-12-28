@@ -19,7 +19,7 @@ import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { User } from '../users/interfaces/user.interface.js';
-import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { BranchFilterDto } from '../../common/dto/branch-filter.dto.js';
 import { ExpenseResponseDto } from './dto/expense-response.dto.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { GlobalRole, BranchRole } from '../users/enums/roles.enum.js';
@@ -36,10 +36,9 @@ export class ExpensesController {
   @Get()
   findAll(
     @CurrentUser() currentUser: User,
-    @Query() pagination: PaginationDto,
-    @Query('branch_id') branchId?: string,
+    @Query() query: BranchFilterDto,
   ) {
-    return this.expensesService.findAll(currentUser, pagination, branchId);
+    return this.expensesService.findAll(currentUser, query, query.branch_id);
   }
 
   @ApiOperation({ summary: 'Get HO global expense stats' })

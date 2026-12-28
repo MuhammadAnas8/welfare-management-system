@@ -14,7 +14,8 @@ async function bootstrap() {
   const logger = app.get(AppLogger);
 
   app.enableCors({
-    origin: config.cors.origin,
+    origin: config.cors.origins,
+    credentials: true,
   });
   app.use(helmet());
   app.setGlobalPrefix('api');
@@ -42,6 +43,6 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, configSwagger);
   SwaggerModule.setup('api/docs', app, document);
 
-  await app.listen(config.app.port);
+  await app.listen(config.app.port, '0.0.0.0');
 }
 bootstrap();

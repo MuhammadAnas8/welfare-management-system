@@ -40,7 +40,7 @@ export class RolesGuard implements CanActivate {
       }
     }
 
-    // 2. Check Branch Roles (if applicable)
+    // 2. Check Branch Roles 
     if (rolesMetadata.branch && rolesMetadata.branch.length > 0) {
 
       // Try to find branchId in request (params, body, or query)
@@ -63,8 +63,7 @@ export class RolesGuard implements CanActivate {
           return true;
         }
       } else {
-        // If branch roles are required but no branchId is provided, 
-        // we check if they have ANY valid branch assignment matching the required roles
+        // If branch roles are required but no branchId is provided,
         const hasAnyBranchRole = user.user_branch_roles?.some((r) =>
           rolesMetadata.branch?.includes(r.branch_role),
         );

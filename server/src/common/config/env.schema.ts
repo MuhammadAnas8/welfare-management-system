@@ -10,7 +10,16 @@ export const envSchema = z.object({
   SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_JWT_SECRET: z.string().min(1),
 
-  CORS_ORIGIN: z.url(),
+  // One or more allowed origins, comma-separated
+  CORS_ORIGIN: z
+    .string()
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim().replace(/\/+$/, ""))
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.url()).min(1)),
 
 
 });

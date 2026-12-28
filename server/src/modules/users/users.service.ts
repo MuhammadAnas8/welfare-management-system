@@ -7,7 +7,7 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { AssignUserRoleDto } from './dto/assign-role.dto.js';
-import { User } from './interfaces/user.interface.js';
+import { User, UserBranchRole } from './interfaces/user.interface.js';
 import { GlobalRole, BranchRole } from './enums/roles.enum.js';
 import { AuditService } from '../../common/audit/audit.service.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
@@ -141,13 +141,23 @@ export class UsersService {
   }
 
   async removeBranchRole(roleId: string, currentUser: User) {
-    const existingRole = await this.supabase.single(
+    const existingRole = await this.supabase.single<UserBranchRole>(
       this.supabase.service
         .from('user_branch_roles')
         .select('*')
         .eq('id', roleId)
         .single(),
     );
+
+    if (
+      !this.canAssignRole(
+        currentUser,
+        existingRole.branch_id,
+        existingRole.branch_role,
+      )
+    ) {
+      throw new ForbiddenException('You cannot remove this role');
+    }
 
     await this.supabase.query(
       this.supabase.service.from('user_branch_roles').delete().eq('id', roleId),
@@ -192,6 +202,24 @@ export class UsersService {
 
     if (branchExists.error) {
       throw new NotFoundException(`Branch with ID ${branch_id} not found.`);
+    }
+
+    // The upsert below overwrites any existing role, so the caller must also be
+    // allowed to manage that one (a branch admin can't demote another admin)
+    const currentRoles = await this.supabase.query<UserBranchRole[]>(
+      this.supabase.service
+        .from('user_branch_roles')
+        .select('*')
+        .eq('user_id', user_id)
+        .eq('branch_id', branch_id),
+    );
+
+    if (
+      currentRoles.some(
+        (r) => !this.canAssignRole(currentUser, branch_id, r.branch_role),
+      )
+    ) {
+      throw new ForbiddenException("You cannot change this user's role");
     }
 
     const { data, error } = await this.supabase.service

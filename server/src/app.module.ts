@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller.js';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { ConfigModule } from '@nestjs/config';
 import { AppLogger } from './common/logger/app-logger.service.js';
@@ -24,10 +25,10 @@ import { ExpensesModule } from './modules/expenses/expenses.module.js';
     ExpensesModule,
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot({
-      throttlers: [{ ttl: 60, limit: 60 }]
+      throttlers: [{ ttl: 60_000, limit: 60 }] // 60 requests per minute
     })
   ],
   controllers: [AppController],
-  providers: [AppLogger],
+  providers: [AppLogger, { provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

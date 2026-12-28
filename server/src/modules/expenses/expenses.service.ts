@@ -153,6 +153,14 @@ export class ExpensesService {
       BranchRole.EDITOR,
     ]);
 
+    // Moving the expense needs the same access on the destination branch
+    if (dto.branch_id && dto.branch_id !== expense.branch_id) {
+      this.permissionService.checkBranchAccess(currentUser, dto.branch_id, [
+        BranchRole.ADMIN,
+        BranchRole.EDITOR,
+      ]);
+    }
+
     if (expense.status !== ExpenseStatus.DRAFT) {
       throw new BadRequestException('Approved/Rejected expenses are locked. Void and recreate instead.');
     }
@@ -193,8 +201,9 @@ export class ExpensesService {
 
     // Dynamic balance check via Ledger calculation
     const balance = await this.calculateBranchBalance(expense.branch_id);
-    if (balance < expense.amount) {
-      throw new BadRequestException(`Insufficient branch balance. Current: ${balance}, Required: ${expense.amount}`);
+    const requiredPkr = await this.toPkr(expense.amount, expense.currency);
+    if (balance < requiredPkr) {
+      throw new BadRequestException(`Insufficient branch balance. Current: PKR ${balance}, Required: PKR ${requiredPkr}`);
     }
 
     const data = await this.supabase.single<any>(
@@ -264,8 +273,9 @@ export class ExpensesService {
 
     // Dynamic balance check for HO via Ledger calculation
     const hoBalance = await this.calculateHOBalance();
-    if (hoBalance < expense.amount) {
-      throw new BadRequestException(`Insufficient HO balance. Current: ${hoBalance}, Required: ${expense.amount}`);
+    const requiredPkr = await this.toPkr(expense.amount, expense.currency);
+    if (hoBalance < requiredPkr) {
+      throw new BadRequestException(`Insufficient HO balance. Current: PKR ${hoBalance}, Required: PKR ${requiredPkr}`);
     }
 
     const data = await this.supabase.single<any>(
@@ -358,25 +368,38 @@ export class ExpensesService {
 
   // --- Ledger Balance & Stats (via SQL Aggregate RPCs) ---
 
+  // Balances are in PKR, so amounts must be converted before comparing
+  private async toPkr(amount: number, currency: string): Promise<number> {
+    return this.supabase.query<number>(
+      this.supabase.service.rpc('calculate_pkr', { p_amount: amount, p_currency: currency }),
+    );
+  }
+
   async calculateBranchBalance(branchId: string): Promise<number> {
-    const stats = await this.supabase.service.rpc('get_branch_financial_stats', { p_branch_id: branchId });
-    return stats.data?.remaining_local_balance || 0;
+    const stats = await this.supabase.query<any>(
+      this.supabase.service.rpc('get_branch_financial_stats', { p_branch_id: branchId }),
+    );
+    return stats?.remaining_local_balance || 0;
   }
 
   async calculateHOBalance(): Promise<number> {
-    const stats = await this.supabase.service.rpc('get_ho_financial_stats');
-    return stats.data?.ho_available_funds || 0;
+    const stats = await this.supabase.query<any>(
+      this.supabase.service.rpc('get_ho_financial_stats'),
+    );
+    return stats?.ho_available_funds || 0;
   }
 
   async getBranchExpenseStats(branchId: string, currentUser: User) {
     this.permissionService.checkBranchAccess(currentUser, branchId);
-    const stats = await this.supabase.service.rpc('get_branch_financial_stats', { p_branch_id: branchId });
-    
+    const stats = await this.supabase.query<any>(
+      this.supabase.service.rpc('get_branch_financial_stats', { p_branch_id: branchId }),
+    );
+
     // Add recent transactions
     const recent = await this.getRecentTransactions(branchId);
 
     return {
-      ...stats.data,
+      ...stats,
       recent_transactions: recent
     };
   }
@@ -386,12 +409,16 @@ export class ExpensesService {
       throw new ForbiddenException('Only HO admins can view global stats');
     }
 
-    const stats = await this.supabase.service.rpc('get_ho_financial_stats');
-    const comparisons = await this.supabase.service.rpc('get_branches_comparison');
+    const stats = await this.supabase.query<any>(
+      this.supabase.service.rpc('get_ho_financial_stats'),
+    );
+    const comparisons = await this.supabase.query<any[]>(
+      this.supabase.service.rpc('get_branches_comparison'),
+    );
 
     return {
-      ...stats.data,
-      branch_comparisons: comparisons.data
+      ...stats,
+      branch_comparisons: comparisons
     };
   }
 

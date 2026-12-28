@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { UserBranchRoleDto } from './me.response.dto.js';
 
 export class UserPermissionsDto {
   @ApiProperty()
@@ -18,6 +19,9 @@ export class UserPermissionsDto {
 
   @ApiProperty()
   can_void_records!: boolean;
+
+  @ApiProperty()
+  can_create_records!: boolean;
 }
 
 export class AuthResponseDto {
@@ -32,6 +36,12 @@ export class AuthResponseDto {
 
   @ApiProperty({ required: false })
   name?: string;
+
+  @ApiProperty()
+  global_role!: string;
+
+  @ApiProperty({ type: [UserBranchRoleDto] })
+  branches!: UserBranchRoleDto[];
 
   @ApiProperty({ required: false })
   accessToken?: string;

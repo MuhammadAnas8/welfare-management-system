@@ -6,6 +6,7 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { SignupDto } from './dto/signup.dto.js';
+import { User } from '../users/interfaces/user.interface.js';
 import {
   AuthResponseDto,
 } from './dto/auth-response.dto.js';
@@ -20,7 +21,7 @@ export class AuthService {
   ) {}
 
   private async getFullProfile(userId: string) {
-    return this.supabase.single(
+    return this.supabase.single<User>(
       this.supabase.service
         .from('users')
         .select('*, user_branch_roles!user_branch_roles_user_id_fkey(*)')
@@ -39,6 +40,13 @@ export class AuthService {
       id: profile.id,
       email: profile.email,
       name: profile.full_name,
+      global_role: profile.global_role,
+      branches: (profile.user_branch_roles || []).map((ubr: any) => ({
+        id: ubr.id,
+        branch_id: ubr.branch_id,
+        branch_role: ubr.branch_role,
+        assigned_at: ubr.assigned_at,
+      })),
       accessToken: session?.access_token,
       refreshToken: session?.refresh_token,
       expiresAt: session?.expires_at,
@@ -98,6 +106,10 @@ export class AuthService {
     }
 
     const profile = await this.getFullProfile(data.user.id);
+
+    if (profile.is_active === false) {
+      throw new UnauthorizedException('This account has been deactivated');
+    }
 
     return this.mapAuthResponse(profile, data.session);
   }

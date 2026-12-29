@@ -8,9 +8,19 @@ import {
 import { QUERY_KEYS } from "@/lib/react-query/query-keys";
 import { expensesService } from "@/services/expenses.service";
 import type {
+  Expense,
   ExpenseListParams,
+  ExpenseStatus,
   UpdateExpenseInput,
 } from "@/types/api/expenses.types";
+
+/** How far the server took a new expense */
+const CREATED_MESSAGES: Record<ExpenseStatus, string> = {
+  draft: "Expense submitted for approval",
+  pending: "Sent to Head Office for approval",
+  approved: "Expense approved",
+  rejected: "Expense saved",
+};
 
 export function useExpenses(params?: ExpenseListParams) {
   return useQuery({
@@ -42,7 +52,10 @@ function useInvalidateExpenses() {
 export function useCreateExpense() {
   return useMutation({
     mutationFn: expensesService.create,
-    meta: { successMessage: "Expense saved as draft" },
+    meta: {
+      successMessage: (expense) =>
+        CREATED_MESSAGES[(expense as Expense).status],
+    },
     onSuccess: useInvalidateExpenses(),
   });
 }

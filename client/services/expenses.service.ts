@@ -14,7 +14,7 @@ export const expensesService = {
 
   get: (id: string) => http.get<Expense>(urls.detail(id)),
 
-  /** New expenses start as drafts */
+  /** Approved, pending or draft, depending on the user's role and the fund source */
   create: (input: CreateExpenseInput) => http.post<Expense>(urls.list, input),
 
   /** Only drafts can be edited */

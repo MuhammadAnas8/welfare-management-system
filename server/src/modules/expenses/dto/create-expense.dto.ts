@@ -9,7 +9,7 @@ import {
   Min,
   IsDateString,
 } from 'class-validator';
-import { FundSource } from '../enums/expense.enum.js';
+import { ExpenseCategory, FundSource } from '../enums/expense.enum.js';
 
 export class CreateExpenseDto {
   @ApiProperty({ example: 'branch-uuid' })
@@ -17,20 +17,23 @@ export class CreateExpenseDto {
   @IsNotEmpty()
   branch_id!: string;
 
-  @ApiProperty({ example: 'Office Supplies' })
+  @ApiProperty({ example: 'Medicine for a patient' })
   @IsString()
   @IsNotEmpty()
   title!: string;
 
-  @ApiPropertyOptional({ example: 'Paper and ink' })
+  @ApiPropertyOptional({
+    example: 'Surgery at the city hospital',
+    nullable: true,
+    description: "Required when the category is 'other'",
+  })
   @IsString()
   @IsOptional()
-  description?: string;
+  description?: string | null;
 
-  @ApiProperty({ example: 'Utilities' })
-  @IsString()
-  @IsNotEmpty()
-  category!: string;
+  @ApiProperty({ enum: ExpenseCategory, example: ExpenseCategory.MEDICAL })
+  @IsEnum(ExpenseCategory)
+  category!: ExpenseCategory;
 
   @ApiProperty({ example: 1500.5 })
   @IsNumber()
@@ -40,7 +43,8 @@ export class CreateExpenseDto {
   @ApiProperty({
     enum: FundSource,
     example: FundSource.LOCAL,
-    description: "local: branch money, in the branch's currency. ho: Head Office money, in PKR",
+    description:
+      "local: branch money, in the branch's currency. ho: Head Office money, in PKR",
   })
   @IsEnum(FundSource)
   fund_source!: FundSource;

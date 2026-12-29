@@ -15,9 +15,11 @@ function createQueryClient() {
   return new QueryClient({
     // Every mutation reports its result here, so components don't have to
     mutationCache: new MutationCache({
-      onSuccess: (_data, _variables, _context, mutation) => {
+      onSuccess: (data, _variables, _context, mutation) => {
         const message = mutation.meta?.successMessage;
-        if (message) toast.success(message);
+        if (message) {
+          toast.success(typeof message === "function" ? message(data) : message);
+        }
       },
       onError: (error) => toast.error(getApiErrorMessage(error)),
     }),

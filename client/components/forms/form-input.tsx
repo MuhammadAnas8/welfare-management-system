@@ -11,7 +11,7 @@ interface FormInputProps<TValues extends FieldValues, TOutput>
   extends FormControlProps<TValues, TOutput>,
     Pick<
       React.ComponentProps<"input">,
-      "type" | "placeholder" | "autoComplete" | "inputMode" | "disabled"
+      "type" | "placeholder" | "autoComplete" | "inputMode" | "disabled" | "max"
     > {
   icon?: LucideIcon;
 }

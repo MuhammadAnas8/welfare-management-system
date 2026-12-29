@@ -19,7 +19,7 @@ import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { User } from '../users/interfaces/user.interface.js';
-import { BranchFilterDto } from '../../common/dto/branch-filter.dto.js';
+import { ExpenseFilterDto } from './dto/expense-filter.dto.js';
 import { ExpenseResponseDto } from './dto/expense-response.dto.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { GlobalRole, BranchRole } from '../users/enums/roles.enum.js';
@@ -36,9 +36,9 @@ export class ExpensesController {
   @Get()
   findAll(
     @CurrentUser() currentUser: User,
-    @Query() query: BranchFilterDto,
+    @Query() query: ExpenseFilterDto,
   ) {
-    return this.expensesService.findAll(currentUser, query, query.branch_id);
+    return this.expensesService.findAll(currentUser, query);
   }
 
   @ApiOperation({ summary: 'Get expense by ID' })
@@ -51,7 +51,10 @@ export class ExpensesController {
     return this.expensesService.findOne(id, currentUser);
   }
 
-  @ApiOperation({ summary: 'Create new expense draft' })
+  @ApiOperation({
+    summary:
+      'Create an expense. It is approved, sent to Head Office or left as a draft, depending on the role',
+  })
   @ApiOkResponse({ type: ExpenseResponseDto })
   @Post()
   create(

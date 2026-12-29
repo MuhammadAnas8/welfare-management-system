@@ -4,6 +4,13 @@ import type { CurrencyCode } from "./donations.types";
 
 export type ExpenseStatus = "draft" | "pending" | "approved" | "rejected";
 export type FundSource = "local" | "ho";
+export type ExpenseCategory =
+  | "medical"
+  | "food"
+  | "education"
+  | "funeral"
+  | "emergency"
+  | "other";
 
 export interface Expense {
   id: string;
@@ -16,6 +23,7 @@ export interface Expense {
   approved_by_name?: string;
   title: string;
   description: string | null;
+  /** Usually an ExpenseCategory. Older records can have any text. */
   category: string;
   amount: number;
   currency: CurrencyCode;
@@ -34,13 +42,15 @@ export interface Expense {
 
 export interface ExpenseListParams extends PaginationParams {
   branch_id?: string;
+  status?: ExpenseStatus;
 }
 
 export interface CreateExpenseInput {
   branch_id: string;
   title: string;
-  description?: string;
-  category: string;
+  /** Required when the category is "other". null clears it. */
+  description?: string | null;
+  category: ExpenseCategory;
   /** In the branch's currency for local funds, or PKR for Head Office funds */
   amount: number;
   fund_source: FundSource;

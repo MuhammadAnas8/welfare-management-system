@@ -56,7 +56,8 @@ export function FormField<TValues extends FieldValues, TOutput = TValues>({
   const messageId = `${id}-message`;
 
   return (
-    <div className={cn("grid gap-2", className)}>
+    // Long selected values shrink to fit instead of widening the form
+    <div className={cn("grid min-w-0 grid-cols-1 gap-2", className)}>
       <Label htmlFor={id}>
         {label}
         {required && (

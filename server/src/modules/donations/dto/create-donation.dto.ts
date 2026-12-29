@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsNumber, IsUUID, IsOptional, Min, IsEnum } from 'class-validator';
-import { CurrencyCode } from '../enums/currency.enum.js';
+import { IsString, IsNotEmpty, IsNumber, IsUUID, IsOptional, Min } from 'class-validator';
 
+/** The currency is always the branch's, so it is not sent */
 export class CreateDonationDto {
   @ApiProperty({ example: 'branch-uuid' })
   @IsUUID()
@@ -19,10 +19,6 @@ export class CreateDonationDto {
 
   @ApiProperty({ example: 5000 })
   @IsNumber()
-  @Min(0)
+  @Min(0.001)
   amount!: number;
-
-  @ApiProperty({ enum: CurrencyCode, example: CurrencyCode.PKR, description: 'Currency code' })
-  @IsEnum(CurrencyCode)
-  currency!: CurrencyCode;
 }

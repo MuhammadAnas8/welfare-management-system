@@ -13,6 +13,7 @@ import { BranchesModule } from './modules/branches/branches.module.js';
 import { PermissionModule } from './common/permissions/permission.module.js';
 import { DonationsModule } from './modules/donations/donations.module.js';
 import { ExpensesModule } from './modules/expenses/expenses.module.js';
+import { TransfersModule } from './modules/transfers/transfers.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module.js';
     PermissionModule,
     DonationsModule,
     ExpensesModule,
+    TransfersModule,
     DashboardModule,
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot({

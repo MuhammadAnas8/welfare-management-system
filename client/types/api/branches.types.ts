@@ -1,8 +1,11 @@
+import type { CurrencyCode } from "./donations.types";
+
 export interface Branch {
   id: string;
   name: string;
   country: string;
-  currency_code: string;
+  /** The branch's only currency */
+  currency_code: CurrencyCode;
   description: string | null;
   is_active: boolean;
   created_by: string | null;
@@ -15,8 +18,8 @@ export interface CreateBranchInput {
   name: string;
   /** Defaults to Pakistan */
   country?: string;
-  /** Defaults to PKR */
-  currency_code?: string;
+  /** Defaults to PKR. Locked once the branch has records. */
+  currency_code?: CurrencyCode;
   description?: string;
 }
 

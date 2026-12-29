@@ -41,8 +41,8 @@ export interface CreateExpenseInput {
   title: string;
   description?: string;
   category: string;
+  /** In the branch's currency for local funds, or PKR for Head Office funds */
   amount: number;
-  currency: CurrencyCode;
   fund_source: FundSource;
   /** YYYY-MM-DD, defaults to today */
   expense_date?: string;

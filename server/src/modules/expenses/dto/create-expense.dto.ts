@@ -37,12 +37,11 @@ export class CreateExpenseDto {
   @Min(0.01)
   amount!: number;
 
-  @ApiProperty({ example: 'PKR' })
-  @IsString()
-  @IsNotEmpty()
-  currency!: string;
-
-  @ApiProperty({ enum: FundSource, example: FundSource.LOCAL })
+  @ApiProperty({
+    enum: FundSource,
+    example: FundSource.LOCAL,
+    description: "local: branch money, in the branch's currency. ho: Head Office money, in PKR",
+  })
   @IsEnum(FundSource)
   fund_source!: FundSource;
 

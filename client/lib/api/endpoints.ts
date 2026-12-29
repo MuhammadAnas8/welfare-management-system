@@ -25,9 +25,11 @@ export const API_ENDPOINTS = {
   },
 
   transfers: {
-    create: "/donations/transfers",
-    list: "/donations/transfers/history",
-    confirm: (id: string) => `/donations/transfers/${id}/confirm`,
+    list: "/transfers",
+    request: "/transfers/requests",
+    assign: (id: string) => `/transfers/${id}/assign`,
+    receive: (id: string) => `/transfers/${id}/receive`,
+    reject: (id: string) => `/transfers/${id}/reject`,
   },
 
   expenses: {
@@ -40,9 +42,5 @@ export const API_ENDPOINTS = {
     void: (id: string) => `/expenses/${id}/void`,
   },
 
-  stats: {
-    dashboard: "/dashboard",
-    headOffice: "/expenses/stats/ho",
-    branch: (branchId: string) => `/expenses/stats/branch/${branchId}`,
-  },
+  dashboard: "/dashboard",
 } as const;

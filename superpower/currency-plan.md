@@ -1,6 +1,14 @@
 # Currency plan
 
-Status: **for review**. Nothing in this plan has been built yet.
+Status: **approved and built**.
+
+Decided from your answers:
+
+- Each branch has one currency: UAE, KSA, Kuwait, Oman and Qatar their own, Pakistani branches PKR. More can be added.
+- A branch that needs money asks for it. A Head Office admin picks who sends it: another branch or Head Office.
+- The receiving branch confirms the amount that arrived, in its own currency.
+- Branches send to Head Office themselves. Only Head Office can send money to a branch.
+- The Head Office dashboard shows real money and PKR estimates, separately and together.
 
 ## The short answer
 

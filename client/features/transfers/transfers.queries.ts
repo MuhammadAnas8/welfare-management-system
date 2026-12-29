@@ -7,7 +7,10 @@ import {
 
 import { QUERY_KEYS } from "@/lib/react-query/query-keys";
 import { transfersService } from "@/services/transfers.service";
-import type { TransferListParams } from "@/types/api/transfers.types";
+import type {
+  AssignTransferInput,
+  TransferListParams,
+} from "@/types/api/transfers.types";
 
 export function useTransfers(params?: TransferListParams) {
   return useQuery({
@@ -28,19 +31,45 @@ function useInvalidateTransfers() {
     ]);
 }
 
-export function useCreateTransfer() {
+export function useSendTransfer() {
   return useMutation({
-    mutationFn: transfersService.create,
-    meta: { successMessage: "Transfer submitted" },
+    mutationFn: transfersService.send,
+    meta: { successMessage: "Money sent" },
     onSuccess: useInvalidateTransfers(),
   });
 }
 
-export function useConfirmTransfer() {
+export function useRequestTransfer() {
   return useMutation({
-    mutationFn: ({ id, receivedPkr }: { id: string; receivedPkr: number }) =>
-      transfersService.confirm(id, receivedPkr),
-    meta: { successMessage: "Transfer confirmed" },
+    mutationFn: transfersService.request,
+    meta: { successMessage: "Request sent to Head Office" },
+    onSuccess: useInvalidateTransfers(),
+  });
+}
+
+export function useAssignTransfer() {
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: AssignTransferInput }) =>
+      transfersService.assign(id, input),
+    meta: { successMessage: "Money sent" },
+    onSuccess: useInvalidateTransfers(),
+  });
+}
+
+export function useReceiveTransfer() {
+  return useMutation({
+    mutationFn: ({ id, amount }: { id: string; amount: number }) =>
+      transfersService.receive(id, amount),
+    meta: { successMessage: "Money received" },
+    onSuccess: useInvalidateTransfers(),
+  });
+}
+
+export function useRejectTransfer() {
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      transfersService.reject(id, reason),
+    meta: { successMessage: "Transfer rejected" },
     onSuccess: useInvalidateTransfers(),
   });
 }

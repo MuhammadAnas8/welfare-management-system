@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNotEmpty, IsOptional, IsBoolean } from 'class-validator';
+import { IsEnum, IsString, IsNotEmpty, IsOptional } from 'class-validator';
+import { CurrencyCode } from '../../donations/enums/currency.enum.js';
 
 export class CreateBranchDto {
   @ApiProperty({ example: 'Main Branch' })
@@ -12,10 +13,14 @@ export class CreateBranchDto {
   @IsOptional()
   country?: string;
 
-  @ApiProperty({ example: 'PKR', default: 'PKR' })
-  @IsString()
+  @ApiProperty({
+    enum: CurrencyCode,
+    default: CurrencyCode.PKR,
+    description: "The branch's only currency. Locked once it has records.",
+  })
+  @IsEnum(CurrencyCode)
   @IsOptional()
-  currency_code?: string;
+  currency_code?: CurrencyCode;
 
   @ApiPropertyOptional({ example: 'Central operations branch' })
   @IsString()

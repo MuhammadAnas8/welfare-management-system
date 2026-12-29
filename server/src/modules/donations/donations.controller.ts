@@ -12,8 +12,6 @@ import { DonationsService } from './donations.service.js';
 import { CreateDonationDto } from './dto/create-donation.dto.js';
 import { UpdateDonationDto } from './dto/update-donation.dto.js';
 import { VoidDonationDto } from './dto/void-donation.dto.js';
-import { CreateTransferDto } from './dto/create-transfer.dto.js';
-import { ConfirmTransferDto } from './dto/confirm-transfer.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.gurad.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
@@ -35,10 +33,6 @@ export class DonationsController {
   getActiveCurrencies() {
     return this.donationsService.getActiveCurrencies();
   }
-
-
-
-
 
   @ApiOperation({ summary: 'Create a new donation' })
   @Roles({ branch: [BranchRole.ADMIN, BranchRole.EDITOR] })
@@ -86,37 +80,5 @@ export class DonationsController {
     @CurrentUser() currentUser: User,
   ) {
     return this.donationsService.void(id, dto, currentUser);
-  }
-
-  // --- Transfers ---
-
-  @ApiOperation({ summary: 'Submit funds transfer to Head Office' })
-  @Roles({
-    global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN],
-    branch: [BranchRole.ADMIN],
-  })
-  @Post('transfers')
-  submitTransfer(@Body() dto: CreateTransferDto, @CurrentUser() currentUser: User) {
-    return this.donationsService.submitTransfer(dto, currentUser);
-  }
-
-  @ApiOperation({ summary: 'List transfers with branch filtering and pagination' })
-  @Get('transfers/history')
-  getTransfers(
-    @Query() query: BranchFilterDto,
-    @CurrentUser() currentUser: User,
-  ) {
-    return this.donationsService.getTransfers(currentUser, query, query.branch_id);
-  }
-
-  @ApiOperation({ summary: 'Confirm received transfer (Head Office Admin only)' })
-  @Roles({ global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN] })
-  @Post('transfers/:id/confirm')
-  confirmTransfer(
-    @Param('id') id: string,
-    @Body() dto: ConfirmTransferDto,
-    @CurrentUser() currentUser: User,
-  ) {
-    return this.donationsService.confirmTransfer(id, dto, currentUser);
   }
 }

@@ -58,8 +58,8 @@ export interface CreateDonationInput {
   branch_id: string;
   donor_name: string;
   donor_phone?: string;
+  /** In the branch's currency */
   amount: number;
-  currency: CurrencyCode;
 }
 
 export interface UpdateDonationInput {
@@ -67,5 +67,4 @@ export interface UpdateDonationInput {
   /** null clears it */
   donor_phone?: string | null;
   amount?: number;
-  currency?: CurrencyCode;
 }

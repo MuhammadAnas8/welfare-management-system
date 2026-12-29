@@ -15,6 +15,11 @@ export function formatCurrency(amount: number, currency = "PKR") {
   }).format(amount);
 }
 
+/** For PKR values worked out from an exchange rate, not real money */
+export function formatEstimate(amount: number) {
+  return `≈ ${formatCurrency(Math.round(amount))}`;
+}
+
 export function formatNumber(value: number) {
   return new Intl.NumberFormat(LOCALE).format(value);
 }

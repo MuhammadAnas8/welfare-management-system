@@ -1,35 +1,54 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export class CurrencyTotalDto {
+/** Real amounts, in this currency */
+export class CurrencyFundsDto {
   @ApiProperty() currency!: string;
-  @ApiProperty() count!: number;
-  @ApiProperty({ description: 'In the currency itself' }) amount!: number;
-  @ApiProperty({ description: 'PKR for one unit' }) rate!: number;
-  @ApiProperty() pkr!: number;
+  @ApiProperty({ description: 'donated + received - spent - sent' })
+  available!: number;
+  @ApiProperty() donated!: number;
+  @ApiProperty({ description: 'Transfers in' }) received!: number;
+  @ApiProperty() spent!: number;
+  @ApiProperty({ description: 'Transfers out, including those on the way' })
+  sent!: number;
+  @ApiProperty() on_the_way!: number;
+  @ApiProperty() donated_this_month!: number;
+  @ApiProperty() donated_last_month!: number;
+  @ApiProperty() spent_this_month!: number;
+  @ApiProperty() spent_last_month!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'PKR for one unit in the latest received transfer. For estimates only.',
+  })
+  rate!: number | null;
 }
 
 export class BranchFundsDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
+  @ApiProperty() currency!: string;
   @ApiProperty() available!: number;
 }
 
-/** All amounts are in PKR unless noted */
-export class DashboardResponseDto {
+/** In PKR */
+export class HeadOfficeFundsDto {
   @ApiProperty() available!: number;
-  @ApiProperty() donations_total!: number;
-  @ApiProperty() spent_total!: number;
-  @ApiProperty() sent_to_ho!: number;
-  @ApiProperty() donations_this_month!: number;
-  @ApiProperty() donations_last_month!: number;
+  @ApiProperty() on_the_way!: number;
   @ApiProperty() spent_this_month!: number;
   @ApiProperty() spent_last_month!: number;
-  @ApiProperty() pending_expenses_count!: number;
-  @ApiProperty() pending_expenses_amount!: number;
-  @ApiProperty() pending_transfers_count!: number;
-  @ApiProperty() pending_transfers_amount!: number;
-  @ApiProperty({ type: Number, nullable: true })
-  head_office_available!: number | null;
-  @ApiProperty({ type: [CurrencyTotalDto] }) by_currency!: CurrencyTotalDto[];
+}
+
+export class DashboardResponseDto {
+  @ApiProperty({
+    type: HeadOfficeFundsDto,
+    nullable: true,
+    description: 'Only when the whole organisation is covered',
+  })
+  head_office!: HeadOfficeFundsDto | null;
+  @ApiProperty({ type: [CurrencyFundsDto] }) currencies!: CurrencyFundsDto[];
   @ApiProperty({ type: [BranchFundsDto] }) branches!: BranchFundsDto[];
+  @ApiProperty() expenses_to_approve!: number;
+  @ApiProperty() transfers_to_confirm!: number;
+  @ApiProperty() open_requests!: number;
 }

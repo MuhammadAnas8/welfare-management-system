@@ -11,13 +11,9 @@ import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import type { Branch } from "@/types/api/branches.types";
-import type { CurrencyCode, Donation } from "@/types/api/donations.types";
+import type { Donation } from "@/types/api/donations.types";
 
-import {
-  useCreateDonation,
-  useCurrencies,
-  useUpdateDonation,
-} from "../donations.queries";
+import { useCreateDonation, useUpdateDonation } from "../donations.queries";
 import {
   donationSchema,
   type DonationFormInput,
@@ -40,7 +36,6 @@ export function DonationFormDialog({
   defaultBranchId,
   onClose,
 }: DonationFormDialogProps) {
-  const { data: currencies = [] } = useCurrencies();
   const createDonation = useCreateDonation();
   const updateDonation = useUpdateDonation();
 
@@ -48,7 +43,7 @@ export function DonationFormDialog({
     branches.find((branch) => branch.id === defaultBranchId) ??
     (branches.length === 1 ? branches[0] : undefined);
 
-  const { control, handleSubmit, setValue } = useForm<
+  const { control, handleSubmit } = useForm<
     DonationFormInput,
     unknown,
     DonationFormValues
@@ -59,18 +54,14 @@ export function DonationFormDialog({
       donor_name: donation?.donor_name ?? "",
       donor_phone: donation?.donor_phone ?? "",
       amount: donation?.amount,
-      currency:
-        donation?.currency ??
-        ((defaultBranch?.currency_code ?? "PKR") as CurrencyCode),
     },
   });
 
-  const currency = useWatch({ control, name: "currency" });
-
-  function handleBranchChange(branchId: string) {
-    const branch = branches.find(({ id }) => id === branchId);
-    if (branch) setValue("currency", branch.currency_code as CurrencyCode);
-  }
+  // Each branch has one currency, so there is nothing to choose
+  const branchId = useWatch({ control, name: "branch_id" });
+  const currency =
+    donation?.currency ??
+    branches.find((branch) => branch.id === branchId)?.currency_code;
 
   function onSubmit({ branch_id, donor_phone, ...values }: DonationFormValues) {
     if (donation) {
@@ -110,8 +101,10 @@ export function DonationFormDialog({
             name="branch_id"
             label="Branch"
             placeholder="Select a branch"
-            options={branches.map(({ id, name }) => ({ value: id, label: name }))}
-            onValueChange={handleBranchChange}
+            options={branches.map(({ id, name, currency_code }) => ({
+              value: id,
+              label: `${name} (${currency_code})`,
+            }))}
             required
           />
         )}
@@ -130,25 +123,13 @@ export function DonationFormDialog({
           autoComplete="off"
           placeholder="+92 300 1234567"
         />
-        <div className="grid items-start gap-4 sm:grid-cols-2">
-          <FormSelect
-            control={control}
-            name="currency"
-            label="Currency"
-            options={currencies.map(({ code, name }) => ({
-              value: code,
-              label: `${code} - ${name}`,
-            }))}
-            required
-          />
-          <FormCurrencyInput
-            control={control}
-            name="amount"
-            label="Amount"
-            currency={currency}
-            required
-          />
-        </div>
+        <FormCurrencyInput
+          control={control}
+          name="amount"
+          label="Amount"
+          currency={currency}
+          required
+        />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
             Cancel

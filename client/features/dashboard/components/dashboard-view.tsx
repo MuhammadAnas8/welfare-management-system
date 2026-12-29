@@ -49,7 +49,7 @@ export function DashboardView() {
     <div className="space-y-4 md:space-y-6">
       <PageHeader
         title="Dashboard"
-        description="Funds and activity at a glance, in PKR."
+        description="Funds and activity at a glance."
       />
 
       <BranchFilter value={branchId} onChange={setBranchId} />
@@ -67,7 +67,9 @@ export function DashboardView() {
           {stats && !error && (
             <div className="grid min-w-0 gap-4 empty:hidden md:gap-6">
               <BranchFunds stats={stats} onSelect={selectBranch} />
-              <CurrencyBreakdown totals={stats.by_currency} />
+              {stats.head_office && (
+                <CurrencyBreakdown currencies={stats.currencies} />
+              )}
             </div>
           )}
           <RecentDonations branchId={branchId} />

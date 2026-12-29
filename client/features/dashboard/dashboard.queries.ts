@@ -11,20 +11,3 @@ export function useDashboardStats(branchId?: string) {
     placeholderData: keepPreviousData,
   });
 }
-
-/** The server only allows Head Office admins, so pass `enabled` accordingly. */
-export function useHeadOfficeStats({ enabled = true } = {}) {
-  return useQuery({
-    queryKey: QUERY_KEYS.stats.headOffice,
-    queryFn: statsService.headOffice,
-    enabled,
-  });
-}
-
-export function useBranchStats(branchId: string) {
-  return useQuery({
-    queryKey: QUERY_KEYS.stats.branch(branchId),
-    queryFn: () => statsService.branch(branchId),
-    enabled: !!branchId,
-  });
-}

@@ -65,7 +65,7 @@ export function DonationsView() {
   const donations = useDonations({ page, branch_id: branchId });
   const { data: branches = [] } = useAllBranches();
   const voidDonation = useVoidDonation();
-  const { canRecordInBranch, canManageBranchDonations } = usePermissions();
+  const { canRecordInBranch, canManageBranch } = usePermissions();
 
   const recordableBranches = branches.filter(
     (branch) => branch.is_active && canRecordInBranch(branch.id)
@@ -78,7 +78,7 @@ export function DonationsView() {
     header: () => <span className="sr-only">Actions</span>,
     meta: { align: "right" },
     cell: ({ row: { original: donation } }) =>
-      canManageBranchDonations(donation.branch_id) && (
+      canManageBranch(donation.branch_id) && (
         <DonationActions
           donation={donation}
           onEdit={() => setDialog({ type: "edit", donation })}
@@ -87,7 +87,7 @@ export function DonationsView() {
       ),
   };
   const hasActions = rows?.some((row) =>
-    canManageBranchDonations(row.branch_id)
+    canManageBranch(row.branch_id)
   );
 
   function handleVoid(donation: Donation, reason: string) {
@@ -164,7 +164,7 @@ export function DonationsView() {
       {dialog?.type === "details" && (
         <DonationDetailsDialog
           donation={dialog.donation}
-          canManage={canManageBranchDonations(dialog.donation.branch_id)}
+          canManage={canManageBranch(dialog.donation.branch_id)}
           onEdit={() => setDialog({ type: "edit", donation: dialog.donation })}
           onVoid={() => setDialog({ type: "void", donation: dialog.donation })}
           onClose={closeDialog}

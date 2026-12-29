@@ -14,10 +14,19 @@ export class SupabaseService {
     return getSupabaseServiceRoleClient();
   }
 
+  /**
+   * Rules enforced in the database (balances, currencies, edit locks) raise
+   * P0001 with a message written for the user.
+   */
+  private throwIfRuleBroken(error: { code?: string; message: string }) {
+    if (error.code === 'P0001') throw new BadRequestException(error.message);
+  }
+
   async query<T>(query: any): Promise<T> {
     const { data, error } = await query;
 
     if (error) {
+      this.throwIfRuleBroken(error);
       this.logger.error(`Supabase error: ${error.message}`, error);
       throw new InternalServerErrorException('Database operation failed');
     }
@@ -38,6 +47,7 @@ export class SupabaseService {
       if (error.code === 'PGRST116' || error.code === '22P02') {
         throw new NotFoundException(customMessage || 'Record not found');
       }
+      this.throwIfRuleBroken(error);
 
       this.logger.error(`Supabase error [${error.code}]: ${error.message}`, error);
       throw new InternalServerErrorException('Database operation failed');
@@ -113,6 +123,7 @@ export class SupabaseService {
       .single();
 
     if (error) {
+      this.throwIfRuleBroken(error);
       this.logger.error(`Supabase Void Error: ${error.message}`, error);
       throw new InternalServerErrorException(`Failed to void record in ${table}`);
     }

@@ -10,12 +10,8 @@ import { User } from '../users/interfaces/user.interface.js';
 import { CreateDonationDto } from './dto/create-donation.dto.js';
 import { UpdateDonationDto } from './dto/update-donation.dto.js';
 import { VoidDonationDto } from './dto/void-donation.dto.js';
-import { CreateTransferDto } from './dto/create-transfer.dto.js';
-import { ConfirmTransferDto } from './dto/confirm-transfer.dto.js';
-import { TransferStatus } from './enums/donation.enum.js';
 import {
   Donation,
-  DonationTransfer,
   Currency,
   DonationRaw,
 } from './interfaces/donation.interface.js';
@@ -41,17 +37,6 @@ export class DonationsService {
     );
   }
 
-  private async validateCurrency(currency: string) {
-    return this.supabase.single(
-      this.supabase.service
-        .from('currencies')
-        .select('code')
-        .eq('code', currency)
-        .eq('is_active', true)
-        .single(),
-      `Invalid or inactive currency code: ${currency}`,
-    );
-  }
   private mapDonation(d: any): DonationResponseDto {
     return {
       id: d.id,
@@ -105,11 +90,8 @@ export class DonationsService {
       BranchRole.EDITOR,
     ]);
 
-    // Validate Branch exists (Simplified)
     await this.validateBranch(dto.branch_id);
-    await this.validateCurrency(dto.currency);
 
-    // 4. Perform Insert
     const data = await this.supabase.single<Donation>(
       this.supabase.service
         .from('donations')
@@ -237,114 +219,5 @@ export class DonationsService {
     );
 
     return data;
-  }
-
-  // --- Transfers ---
-
-  async submitTransfer(dto: CreateTransferDto, currentUser: User) {
-    this.permissionService.checkBranchAccess(currentUser, dto.from_branch_id, [
-      BranchRole.ADMIN,
-    ]);
-
-    await this.validateBranch(dto.from_branch_id);
-    await this.validateBranch(dto.to_branch_id);
-    await this.validateCurrency(dto.currency_original);
-
-    const data = await this.supabase.single<DonationTransfer>(
-      this.supabase.service
-        .from('donation_transfers')
-        .insert({
-          ...dto,
-          status: TransferStatus.PENDING,
-          submitted_by: currentUser.id,
-          submitted_at: new Date(),
-        })
-        .select()
-        .single(),
-    );
-
-    await this.auditService.log(
-      currentUser,
-      'TRANSFER_SUBMIT',
-      'donation_transfers',
-      data.id,
-      dto,
-    );
-    return data;
-  }
-
-  async confirmTransfer(
-    id: string,
-    dto: ConfirmTransferDto,
-    currentUser: User,
-  ) {
-    if (!this.permissionService.isGlobalAdmin(currentUser)) {
-      throw new ForbiddenException(
-        'Only Head Office admins can confirm transfers',
-      );
-    }
-
-    const transfer = await this.supabase.single<DonationTransfer>(
-      this.supabase.service
-        .from('donation_transfers')
-        .select('*')
-        .eq('id', id)
-        .single(),
-      `Transfer with ID ${id} not found`,
-    );
-
-    if (transfer.status !== TransferStatus.PENDING) {
-      throw new BadRequestException('Transfer is already processed');
-    }
-
-    const data = await this.supabase.single<DonationTransfer>(
-      this.supabase.service
-        .from('donation_transfers')
-        .update({
-          status: TransferStatus.RECEIVED,
-          received_pkr: dto.received_pkr,
-          received_by: currentUser.id,
-          received_at: new Date(),
-        })
-        .eq('id', id)
-        .select()
-        .single(),
-    );
-
-    await this.auditService.log(
-      currentUser,
-      'TRANSFER_CONFIRM',
-      'donation_transfers',
-      id,
-      dto,
-      transfer,
-    );
-    return data;
-  }
-
-  async getTransfers(
-    currentUser: User,
-    pagination: PaginationDto,
-    branchId?: string,
-  ) {
-    let query = this.supabase.service
-      .from('donation_transfers')
-      .select('*', { count: 'exact' });
-
-    if (branchId) {
-      this.permissionService.checkBranchAccess(currentUser, branchId);
-      query = query.or(
-        `from_branch_id.eq.${branchId},to_branch_id.eq.${branchId}`,
-      );
-    } else if (!this.permissionService.isGlobalAdmin(currentUser)) {
-      const authorizedBranches =
-        this.permissionService.getAuthorizedBranches(currentUser);
-      query = query.in('from_branch_id', authorizedBranches);
-    }
-
-    return this.supabase.paginate<DonationTransfer>(
-      query.order('submitted_at', { ascending: false }),
-      pagination,
-    );
   }
 }

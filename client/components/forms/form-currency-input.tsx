@@ -18,7 +18,7 @@ export function FormCurrencyInput<
   TValues extends FieldValues,
   TOutput = TValues,
 >({
-  currency = "PKR",
+  currency,
   disabled,
   ...fieldProps
 }: FormCurrencyInputProps<TValues, TOutput>) {

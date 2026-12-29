@@ -41,22 +41,6 @@ export class ExpensesController {
     return this.expensesService.findAll(currentUser, query, query.branch_id);
   }
 
-  @ApiOperation({ summary: 'Get HO global expense stats' })
-  @Roles({ global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN] })
-  @Get('stats/ho')
-  getHOStats(@CurrentUser() currentUser: User) {
-    return this.expensesService.getHOExpenseStats(currentUser);
-  }
-
-  @ApiOperation({ summary: 'Get branch specific expense stats' })
-  @Get('stats/branch/:branchId')
-  getBranchStats(
-    @Param('branchId', ParseUUIDPipe) branchId: string,
-    @CurrentUser() currentUser: User,
-  ) {
-    return this.expensesService.getBranchExpenseStats(branchId, currentUser);
-  }
-
   @ApiOperation({ summary: 'Get expense by ID' })
   @ApiOkResponse({ type: ExpenseResponseDto })
   @Get(':id')

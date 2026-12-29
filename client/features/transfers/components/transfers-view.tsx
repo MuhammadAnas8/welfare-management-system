@@ -1,0 +1,221 @@
+"use client";
+
+import { useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { ArrowLeftRight, Send } from "lucide-react";
+
+import { VoidDialog } from "@/components/forms/void-dialog";
+import { PageHeader } from "@/components/shared/page-header";
+import { RecordRow } from "@/components/shared/record-row";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { DataTable } from "@/components/tables/data-table";
+import { Button } from "@/components/ui/button";
+import { useAllBranches } from "@/features/branches/branches.queries";
+import { BranchFilter } from "@/features/branches/components/branch-filter";
+import { useDashboardStats } from "@/features/dashboard/dashboard.queries";
+import { usePermissions } from "@/hooks/use-permissions";
+import { formatCurrency, formatDate } from "@/lib/format";
+import type { Transfer } from "@/types/api/transfers.types";
+
+import { useRejectTransfer, useTransfers } from "../transfers.queries";
+import {
+  formatTransferAmount,
+  getTransferTitle,
+  TRANSFER_STATUS_LABELS,
+} from "../transfers.utils";
+import { ReceiveMoneyDialog } from "./receive-money-dialog";
+import { RequestFundsDialog } from "./request-funds-dialog";
+import { SendMoneyDialog } from "./send-money-dialog";
+import { TransferDetailsDialog } from "./transfer-details-dialog";
+
+type OpenDialog =
+  | { type: "send" | "request" }
+  | { type: "details" | "assign" | "receive" | "reject"; transfer: Transfer };
+
+export function TransfersView() {
+  const [page, setPage] = useState(1);
+  const [branchId, setBranchId] = useState<string>();
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+
+  const transfers = useTransfers({ page, branch_id: branchId });
+  const { data: branches = [] } = useAllBranches();
+  // Loaded here so the balances are ready when the form opens
+  const { data: stats } = useDashboardStats();
+  const rejectTransfer = useRejectTransfer();
+  const { isHeadOffice, canManageBranch } = usePermissions();
+
+  const managedBranches = branches.filter(
+    (branch) => branch.is_active && canManageBranch(branch.id)
+  );
+  const canSend = !!stats && (isHeadOffice || managedBranches.length > 0);
+  const closeDialog = () => setDialog(null);
+
+  const columns: ColumnDef<Transfer>[] = [
+    {
+      id: "title",
+      header: "Transfer",
+      cell: ({ row: { original } }) => (
+        <button
+          type="button"
+          className="rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          onClick={() => setDialog({ type: "details", transfer: original })}
+        >
+          {getTransferTitle(original)}
+        </button>
+      ),
+    },
+    {
+      id: "amount",
+      header: "Amount",
+      meta: { align: "right" },
+      cell: ({ row }) => (
+        <span className="font-semibold">
+          {formatTransferAmount(row.original)}
+        </span>
+      ),
+    },
+    {
+      id: "received",
+      header: "Received",
+      meta: { align: "right" },
+      cell: ({ row: { original } }) =>
+        original.received_amount === null
+          ? "—"
+          : formatCurrency(
+              original.received_amount,
+              original.currency_received
+            ),
+    },
+    {
+      id: "status",
+      header: "Status",
+      cell: ({ row: { original } }) => (
+        <StatusBadge
+          status={original.status}
+          label={TRANSFER_STATUS_LABELS[original.status]}
+        />
+      ),
+    },
+    {
+      id: "date",
+      header: "Date",
+      cell: ({ row }) => formatDate(row.original.submitted_at),
+    },
+  ];
+
+  return (
+    <div className="space-y-4 md:space-y-6">
+      <PageHeader
+        title="Transfers"
+        description="Money moving between branches and Head Office."
+        primaryAction={
+          canSend
+            ? {
+                label: "Send money",
+                icon: Send,
+                onClick: () => setDialog({ type: "send" }),
+              }
+            : undefined
+        }
+        actions={
+          !isHeadOffice && managedBranches.length > 0 ? (
+            <Button
+              variant="outline"
+              className="max-md:w-full"
+              onClick={() => setDialog({ type: "request" })}
+            >
+              Ask for funds
+            </Button>
+          ) : undefined
+        }
+      />
+
+      <BranchFilter
+        value={branchId}
+        onChange={(next) => {
+          setBranchId(next);
+          setPage(1);
+        }}
+      />
+
+      <DataTable
+        columns={columns}
+        data={transfers.data?.data}
+        getRowId={(transfer) => transfer.id}
+        renderMobileRow={(transfer) => (
+          <RecordRow
+            title={getTransferTitle(transfer)}
+            subtitle={formatDate(transfer.submitted_at)}
+            value={formatTransferAmount(transfer)}
+            badge={
+              <StatusBadge
+                status={transfer.status}
+                label={TRANSFER_STATUS_LABELS[transfer.status]}
+              />
+            }
+            onClick={() => setDialog({ type: "details", transfer })}
+          />
+        )}
+        isLoading={transfers.isLoading}
+        isRefreshing={transfers.isPlaceholderData}
+        error={transfers.error}
+        onRetry={transfers.refetch}
+        empty={{
+          icon: ArrowLeftRight,
+          title: "No transfers yet",
+          description: "Money sent and asked for will show here.",
+        }}
+        pagination={transfers.data?.meta}
+        onPageChange={setPage}
+      />
+
+      {dialog?.type === "send" && <SendMoneyDialog onClose={closeDialog} />}
+      {dialog?.type === "request" && (
+        <RequestFundsDialog branches={managedBranches} onClose={closeDialog} />
+      )}
+      {dialog?.type === "details" && (
+        <TransferDetailsDialog
+          transfer={dialog.transfer}
+          onAssign={() => setDialog({ ...dialog, type: "assign" })}
+          onReceive={() => setDialog({ ...dialog, type: "receive" })}
+          onReject={() => setDialog({ ...dialog, type: "reject" })}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.type === "assign" && (
+        <SendMoneyDialog request={dialog.transfer} onClose={closeDialog} />
+      )}
+      {dialog?.type === "receive" && (
+        <ReceiveMoneyDialog transfer={dialog.transfer} onClose={closeDialog} />
+      )}
+      {dialog?.type === "reject" && (
+        <VoidDialog
+          title={
+            dialog.transfer.status === "requested"
+              ? "Reject request"
+              : "Reject transfer"
+          }
+          description={
+            dialog.transfer.status === "requested"
+              ? "No money will be sent."
+              : `${formatTransferAmount(dialog.transfer)} goes back to the sender.`
+          }
+          confirmLabel="Reject"
+          placeholder={
+            dialog.transfer.status === "requested"
+              ? "No longer needed"
+              : "The money never arrived"
+          }
+          isSubmitting={rejectTransfer.isPending}
+          onConfirm={(reason) =>
+            rejectTransfer.mutate(
+              { id: dialog.transfer.id, reason },
+              { onSuccess: closeDialog }
+            )
+          }
+          onClose={closeDialog}
+        />
+      )}
+    </div>
+  );
+}

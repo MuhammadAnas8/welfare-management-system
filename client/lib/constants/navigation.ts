@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Building2,
   FileBarChart,
   HandCoins,
@@ -43,6 +44,12 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { title: "Donations", url: "/donations", icon: HandCoins, isTab: true },
       { title: "Expenses", url: "/expenses", icon: Receipt, isTab: true },
+      {
+        title: "Transfers",
+        url: "/transfers",
+        icon: ArrowLeftRight,
+        isTab: true,
+      },
     ],
   },
   {
@@ -53,7 +60,6 @@ export const NAV_GROUPS: NavGroup[] = [
         url: "/branches",
         icon: Building2,
         permission: "can_manage_branches",
-        isTab: true,
       },
       {
         title: "Users",

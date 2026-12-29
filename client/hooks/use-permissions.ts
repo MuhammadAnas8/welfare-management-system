@@ -55,15 +55,17 @@ export function usePermissions() {
   const canRecordInBranch = (branchId: string) =>
     hasBranchRole(branchId, ["branch_admin", "branch_editor"]);
 
-  /** Edit and void a branch's donations */
-  const canManageBranchDonations = (branchId: string) =>
+  /** Edit and void a branch's records, and move its money */
+  const canManageBranch = (branchId: string) =>
     hasBranchRole(branchId, ["branch_admin"]);
 
   return {
     ...permissions,
+    /** Head Office admins can act in every branch */
+    isHeadOffice: permissions.can_manage_branches,
     canViewBranch,
     canRecordInBranch,
-    canManageBranchDonations,
+    canManageBranch,
     can,
     any,
     all,

@@ -20,15 +20,20 @@ type VoidFormValues = z.infer<typeof voidSchema>;
 interface VoidDialogProps {
   title: string;
   description: string;
+  /** Text of the confirm button */
+  confirmLabel?: string;
+  placeholder?: string;
   isSubmitting: boolean;
   onConfirm: (reason: string) => void;
   onClose: () => void;
 }
 
-/** Asks for the reason the server requires when voiding a record. */
+/** Asks for the reason the server requires when voiding or rejecting a record. */
 export function VoidDialog({
   title,
   description,
+  confirmLabel = "Void",
+  placeholder = "Entered the wrong amount",
   isSubmitting,
   onConfirm,
   onClose,
@@ -49,7 +54,7 @@ export function VoidDialog({
           control={control}
           name="reason"
           label="Reason"
-          placeholder="Entered the wrong amount"
+          placeholder={placeholder}
           required
         />
         <DialogFooter>
@@ -57,7 +62,7 @@ export function VoidDialog({
             Cancel
           </Button>
           <SubmitButton variant="destructive" isSubmitting={isSubmitting}>
-            Void
+            {confirmLabel}
           </SubmitButton>
         </DialogFooter>
       </form>

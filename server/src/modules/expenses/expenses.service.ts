@@ -199,13 +199,7 @@ export class ExpensesService {
       throw new BadRequestException('Only local fund sources can be approved by branch admin');
     }
 
-    // Dynamic balance check via Ledger calculation
-    const balance = await this.calculateBranchBalance(expense.branch_id);
-    const requiredPkr = await this.toPkr(expense.amount, expense.currency);
-    if (balance < requiredPkr) {
-      throw new BadRequestException(`Insufficient branch balance. Current: PKR ${balance}, Required: PKR ${requiredPkr}`);
-    }
-
+    // The database checks the balance as it saves
     const data = await this.supabase.single<any>(
       this.supabase.service
         .from('expenses')
@@ -271,13 +265,7 @@ export class ExpensesService {
       throw new BadRequestException('Can only approve expenses in pending status');
     }
 
-    // Dynamic balance check for HO via Ledger calculation
-    const hoBalance = await this.calculateHOBalance();
-    const requiredPkr = await this.toPkr(expense.amount, expense.currency);
-    if (hoBalance < requiredPkr) {
-      throw new BadRequestException(`Insufficient HO balance. Current: PKR ${hoBalance}, Required: PKR ${requiredPkr}`);
-    }
-
+    // The database checks the balance as it saves
     const data = await this.supabase.single<any>(
       this.supabase.service
         .from('expenses')
@@ -364,87 +352,5 @@ export class ExpensesService {
 
     await this.auditService.log(currentUser, 'VOID', 'expenses', id, dto, expense);
     return this.mapExpense(data);
-  }
-
-  // --- Ledger Balance & Stats (via SQL Aggregate RPCs) ---
-
-  // Balances are in PKR, so amounts must be converted before comparing
-  private async toPkr(amount: number, currency: string): Promise<number> {
-    return this.supabase.query<number>(
-      this.supabase.service.rpc('calculate_pkr', { p_amount: amount, p_currency: currency }),
-    );
-  }
-
-  async calculateBranchBalance(branchId: string): Promise<number> {
-    const stats = await this.supabase.query<any>(
-      this.supabase.service.rpc('get_branch_financial_stats', { p_branch_id: branchId }),
-    );
-    return stats?.remaining_local_balance || 0;
-  }
-
-  async calculateHOBalance(): Promise<number> {
-    const stats = await this.supabase.query<any>(
-      this.supabase.service.rpc('get_ho_financial_stats'),
-    );
-    return stats?.ho_available_funds || 0;
-  }
-
-  async getBranchExpenseStats(branchId: string, currentUser: User) {
-    this.permissionService.checkBranchAccess(currentUser, branchId);
-    const stats = await this.supabase.query<any>(
-      this.supabase.service.rpc('get_branch_financial_stats', { p_branch_id: branchId }),
-    );
-
-    // Add recent transactions
-    const recent = await this.getRecentTransactions(branchId);
-
-    return {
-      ...stats,
-      recent_transactions: recent
-    };
-  }
-
-  async getHOExpenseStats(currentUser: User) {
-    if (!this.permissionService.isGlobalAdmin(currentUser)) {
-      throw new ForbiddenException('Only HO admins can view global stats');
-    }
-
-    const stats = await this.supabase.query<any>(
-      this.supabase.service.rpc('get_ho_financial_stats'),
-    );
-    const comparisons = await this.supabase.query<any[]>(
-      this.supabase.service.rpc('get_branches_comparison'),
-    );
-
-    return {
-      ...stats,
-      branch_comparisons: comparisons
-    };
-  }
-
-  private async getRecentTransactions(branchId: string) {
-    // Fetch last 5 donations and last 5 expenses
-    const { data: donations } = await this.supabase.service
-      .from('donations')
-      .select('id, donor_name, amount, currency, created_at')
-      .eq('branch_id', branchId)
-      .eq('is_voided', false)
-      .order('created_at', { ascending: false })
-      .limit(5);
-
-    const { data: expenses } = await this.supabase.service
-      .from('expenses')
-      .select('id, title, amount, status, created_at')
-      .eq('branch_id', branchId)
-      .eq('is_voided', false)
-      .order('created_at', { ascending: false })
-      .limit(5);
-
-    const txs = [
-      ...(donations || []).map(d => ({ ...d, type: 'donation' })),
-      ...(expenses || []).map(e => ({ ...e, type: 'expense' }))
-    ];
-
-    return txs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 }

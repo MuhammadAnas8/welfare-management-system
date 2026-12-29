@@ -18,7 +18,10 @@ interface BranchFundsProps {
 /** Tap a branch to see only its numbers. Hidden when there is just one. */
 export function BranchFunds({ stats, onSelect }: BranchFundsProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const { branches, head_office_available: headOffice } = stats;
+  // Branches with money first
+  const branches = stats.branches.toSorted(
+    (a, b) => Number(b.available > 0) - Number(a.available > 0)
+  );
 
   if (branches.length < 2) return null;
 
@@ -27,16 +30,11 @@ export function BranchFunds({ stats, onSelect }: BranchFundsProps) {
   return (
     <SectionCard title="Funds by branch" description="Tap a branch for its numbers">
       <ul className="divide-y divide-border">
-        {!!headOffice && (
-          <li>
-            <RecordRow title="Head Office" value={formatCurrency(headOffice)} />
-          </li>
-        )}
-        {visible.map(({ id, name, available }) => (
+        {visible.map(({ id, name, currency, available }) => (
           <li key={id}>
             <RecordRow
               title={name}
-              value={formatCurrency(available)}
+              value={formatCurrency(available, currency)}
               onClick={() => onSelect(id)}
             />
           </li>

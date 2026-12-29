@@ -61,6 +61,8 @@ export function usePermissions() {
 
   return {
     ...permissions,
+    userId: user?.id,
+    isSuperAdmin: user?.global_role === "super_admin",
     /** Head Office admins can act in every branch */
     isHeadOffice: permissions.can_manage_branches,
     canViewBranch,

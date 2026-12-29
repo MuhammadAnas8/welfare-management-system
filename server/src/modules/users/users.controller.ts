@@ -19,7 +19,7 @@ import { User } from './interfaces/user.interface.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { GlobalRole, BranchRole } from './enums/roles.enum.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
-import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { UserFilterDto } from './dto/user-filter.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
 
@@ -32,13 +32,16 @@ export class UsersController {
 
   @ApiOperation({
     operationId: 'getAllUsers',
-    summary: 'Get all users (Admins only)',
+    summary: 'Get users. Branch admins get the people in their branches.',
   })
   @ApiOkResponse({ type: [UserResponseDto] })
-  @Roles({ global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN] })
+  @Roles({
+    global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN],
+    branch: [BranchRole.ADMIN],
+  })
   @Get()
-  findAll(@Query() pagination: PaginationDto) {
-    return this.usersService.findAll(pagination);
+  findAll(@Query() filter: UserFilterDto, @CurrentUser() currentUser: User) {
+    return this.usersService.findAll(filter, currentUser);
   }
 
   @ApiOperation({

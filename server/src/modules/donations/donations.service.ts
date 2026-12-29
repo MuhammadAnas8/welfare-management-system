@@ -6,6 +6,7 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { AuditService } from '../../common/audit/audit.service.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
+import { BranchesService } from '../branches/branches.service.js';
 import { User } from '../users/interfaces/user.interface.js';
 import { CreateDonationDto } from './dto/create-donation.dto.js';
 import { UpdateDonationDto } from './dto/update-donation.dto.js';
@@ -25,17 +26,8 @@ export class DonationsService {
     private readonly supabase: SupabaseService,
     private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
+    private readonly branchesService: BranchesService,
   ) {}
-  private async validateBranch(branchId: string) {
-    return this.supabase.single(
-      this.supabase.service
-        .from('branches')
-        .select('id')
-        .eq('id', branchId)
-        .single(),
-      `Branch with ID ${branchId} not found.`,
-    );
-  }
 
   private mapDonation(d: any): DonationResponseDto {
     return {
@@ -90,7 +82,7 @@ export class DonationsService {
       BranchRole.EDITOR,
     ]);
 
-    await this.validateBranch(dto.branch_id);
+    await this.branchesService.checkActive(dto.branch_id);
 
     const data = await this.supabase.single<Donation>(
       this.supabase.service

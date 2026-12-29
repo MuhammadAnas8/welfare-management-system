@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { ComingSoon } from "@/components/shared/coming-soon";
+import { BranchesView } from "@/features/branches/components/branches-view";
 
 export const metadata: Metadata = { title: "Branches" };
 
 export default function BranchesPage() {
-  return <ComingSoon title="Branches" description="Manage welfare branches and their details." />;
+  return <BranchesView />;
 }

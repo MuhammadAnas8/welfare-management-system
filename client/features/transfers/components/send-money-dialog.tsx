@@ -11,6 +11,7 @@ import { FormSelect } from "@/components/forms/form-select";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { useAllBranches } from "@/features/branches/branches.queries";
 import { useDashboardStats } from "@/features/dashboard/dashboard.queries";
 import { usePermissions } from "@/hooks/use-permissions";
 import { formatCurrency } from "@/lib/format";
@@ -36,6 +37,7 @@ const toBranchId = (value: string) =>
 export function SendMoneyDialog({ request, onClose }: SendMoneyDialogProps) {
   const { isHeadOffice, canManageBranch } = usePermissions();
   const { data: stats } = useDashboardStats();
+  const { data: branches = [] } = useAllBranches();
   const sendTransfer = useSendTransfer();
   const assignTransfer = useAssignTransfer();
 
@@ -50,7 +52,9 @@ export function SendMoneyDialog({ request, onClose }: SendMoneyDialogProps) {
           },
         ]
       : []),
-    ...(stats?.branches ?? []),
+    ...(stats?.branches ?? []).filter(
+      ({ id }) => !branches.some((branch) => branch.id === id && !branch.is_active)
+    ),
   ];
   const senders = holders.filter(
     ({ id }) => (isHeadOffice || canManageBranch(id)) && id !== request?.to_branch_id

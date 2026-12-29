@@ -20,7 +20,8 @@ export interface CreateBranchInput {
   country?: string;
   /** Defaults to PKR. Locked once the branch has records. */
   currency_code?: CurrencyCode;
-  description?: string;
+  /** null clears it */
+  description?: string | null;
 }
 
 export interface UpdateBranchInput extends Partial<CreateBranchInput> {

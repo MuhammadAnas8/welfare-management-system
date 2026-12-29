@@ -453,6 +453,8 @@ Use these before writing anything new.
 | A record's details | `components/shared/detail-list` inside `FormDialog` |
 | Form or details popup | `components/forms/form-dialog` |
 | Void with a reason | `components/forms/void-dialog` |
+| A yes/no question | `components/forms/confirm-dialog` |
+| Search box | `components/shared/search-input` with `useDebouncedValue()` |
 | Branch filter | `features/branches/components/branch-filter` |
 | Form fields | `components/forms/*`; build new ones on `form-field` |
 | Loading / empty / error | `components/shared/{loading,empty,error}-state` |

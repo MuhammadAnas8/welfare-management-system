@@ -6,6 +6,7 @@ import {
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { AuditService } from '../../common/audit/audit.service.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
+import { BranchesService } from '../branches/branches.service.js';
 import { User } from '../users/interfaces/user.interface.js';
 import { CreateExpenseDto } from './dto/create-expense.dto.js';
 import { UpdateExpenseDto } from './dto/update-expense.dto.js';
@@ -37,6 +38,7 @@ export class ExpensesService {
     private readonly supabase: SupabaseService,
     private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
+    private readonly branchesService: BranchesService,
   ) {}
 
   private mapExpense(e: any): ExpenseResponseDto {
@@ -217,6 +219,7 @@ export class ExpensesService {
       BranchRole.ADMIN,
       BranchRole.EDITOR,
     ]);
+    await this.branchesService.checkActive(dto.branch_id);
     this.checkDetails(dto);
 
     const status = this.getFirstStatus(dto, currentUser);
@@ -309,6 +312,7 @@ export class ExpensesService {
         BranchRole.ADMIN,
         BranchRole.EDITOR,
       ]);
+      await this.branchesService.checkActive(dto.branch_id);
     }
 
     this.checkStatus(

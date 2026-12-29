@@ -38,25 +38,36 @@ export function useBranch(id: string) {
   });
 }
 
-export function useCreateBranch() {
+/** Other lists show branch names, and the stats show each branch's money. */
+function useInvalidateBranches() {
   const queryClient = useQueryClient();
 
+  return () =>
+    Promise.all(
+      [
+        QUERY_KEYS.branches.all,
+        QUERY_KEYS.stats.all,
+        QUERY_KEYS.donations.all,
+        QUERY_KEYS.expenses.all,
+        QUERY_KEYS.transfers.all,
+        QUERY_KEYS.users.all,
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+    );
+}
+
+export function useCreateBranch() {
   return useMutation({
     mutationFn: branchesService.create,
     meta: { successMessage: "Branch created" },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches.all }),
+    onSuccess: useInvalidateBranches(),
   });
 }
 
 export function useUpdateBranch() {
-  const queryClient = useQueryClient();
-
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateBranchInput }) =>
       branchesService.update(id, input),
     meta: { successMessage: "Branch updated" },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.branches.all }),
+    onSuccess: useInvalidateBranches(),
   });
 }

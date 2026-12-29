@@ -135,26 +135,21 @@ export class PermissionService {
    */
   canUpdateUser(
     currentUser: User,
-    targetUserId: string,
+    target: { id: string; global_role: string },
     dto: UpdateUserDto,
   ): boolean {
-    const isAdmin = this.hasGlobalRole(currentUser, [
-      GlobalRole.SUPER_ADMIN,
-      GlobalRole.ADMIN,
-    ]);
-    const isSuperAdmin = currentUser.global_role === GlobalRole.SUPER_ADMIN;
-    const isSelf = currentUser.id === targetUserId;
+    const changesAccess =
+      dto.global_role !== undefined || dto.is_active !== undefined;
 
-    if (!isAdmin && !isSelf) return false;
+    // Nobody changes their own access, so nobody can lock themselves out
+    if (currentUser.id === target.id) return !changesAccess;
+    if (!this.isGlobalAdmin(currentUser)) return false;
 
-    if ((dto.global_role || dto.is_active !== undefined) && !isAdmin) {
-      return false;
-    }
-
-    if (dto.global_role === GlobalRole.SUPER_ADMIN && !isSuperAdmin) {
-      return false;
-    }
-
-    return true;
+    const involvesSuperAdmin =
+      target.global_role === String(GlobalRole.SUPER_ADMIN) ||
+      dto.global_role === GlobalRole.SUPER_ADMIN;
+    return (
+      !involvesSuperAdmin || currentUser.global_role === GlobalRole.SUPER_ADMIN
+    );
   }
 }

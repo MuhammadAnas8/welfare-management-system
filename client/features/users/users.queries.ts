@@ -5,12 +5,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import type { PaginationParams } from "@/lib/api/response";
 import { QUERY_KEYS } from "@/lib/react-query/query-keys";
 import { usersService } from "@/services/users.service";
-import type { UpdateUserInput } from "@/types/api/users.types";
+import type { UpdateUserInput, UserListParams } from "@/types/api/users.types";
 
-export function useUsers(params?: PaginationParams) {
+export function useUsers(params?: UserListParams) {
   return useQuery({
     queryKey: QUERY_KEYS.users.list(params),
     queryFn: () => usersService.list(params),
@@ -49,7 +48,7 @@ export function useUpdateUser() {
 export function useAssignRole() {
   return useMutation({
     mutationFn: usersService.assignRole,
-    meta: { successMessage: "Role assigned" },
+    meta: { successMessage: "Access saved" },
     onSuccess: useInvalidateUsers(),
   });
 }
@@ -57,7 +56,7 @@ export function useAssignRole() {
 export function useRemoveRole() {
   return useMutation({
     mutationFn: usersService.removeRole,
-    meta: { successMessage: "Role removed" },
+    meta: { successMessage: "Removed from branch" },
     onSuccess: useInvalidateUsers(),
   });
 }

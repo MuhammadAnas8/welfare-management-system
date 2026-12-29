@@ -22,7 +22,7 @@ export class AuditService {
       entity_id: entityId,
       old_data: oldData,
       new_data: newData,
-      branch_id: newData?.branch_id || null,
+      branch_id: newData?.branch_id ?? oldData?.branch_id ?? null,
       created_at: new Date(),
     };
 

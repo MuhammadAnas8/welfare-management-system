@@ -1,16 +1,16 @@
 import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { http } from "@/lib/api/http";
-import type { PaginationParams } from "@/lib/api/response";
 import type {
   AssignRoleInput,
   UpdateUserInput,
   User,
+  UserListParams,
 } from "@/types/api/users.types";
 
 const { list, detail, assignRole, removeRole } = API_ENDPOINTS.users;
 
 export const usersService = {
-  list: (params?: PaginationParams) => http.getPage<User>(list, params),
+  list: (params?: UserListParams) => http.getPage<User>(list, params),
 
   get: (id: string) => http.get<User>(detail(id)),
 

@@ -7,6 +7,7 @@ import { AuditService } from '../../common/audit/audit.service.js';
 import { PaginationDto } from '../../common/dto/pagination.dto.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
+import { BranchesService } from '../branches/branches.service.js';
 import { BranchRole } from '../users/enums/roles.enum.js';
 import { User } from '../users/interfaces/user.interface.js';
 import {
@@ -31,6 +32,7 @@ export class TransfersService {
     private readonly supabase: SupabaseService,
     private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
+    private readonly branchesService: BranchesService,
   ) {}
 
   /** Branches send to Head Office. Only HO admins can send anywhere else. */
@@ -48,7 +50,7 @@ export class TransfersService {
       );
     }
     this.checkDifferent(from_branch_id, to_branch_id);
-    if (to_branch_id) await this.checkActiveBranch(to_branch_id);
+    if (to_branch_id) await this.branchesService.checkActive(to_branch_id);
 
     return this.insert(
       {
@@ -67,7 +69,7 @@ export class TransfersService {
     this.permissionService.checkBranchAccess(currentUser, dto.branch_id, [
       BranchRole.ADMIN,
     ]);
-    await this.checkActiveBranch(dto.branch_id);
+    await this.branchesService.checkActive(dto.branch_id);
 
     return this.insert(
       {
@@ -237,20 +239,6 @@ export class TransfersService {
   private checkDifferent(from: string | null, to: string | null) {
     if (from === to) {
       throw new BadRequestException('Money must go to a different place');
-    }
-  }
-
-  private async checkActiveBranch(id: string) {
-    const branch = await this.supabase.single<{ is_active: boolean }>(
-      this.supabase.service
-        .from('branches')
-        .select('is_active')
-        .eq('id', id)
-        .single(),
-      'Branch not found',
-    );
-    if (!branch.is_active) {
-      throw new BadRequestException('This branch is not active');
     }
   }
 

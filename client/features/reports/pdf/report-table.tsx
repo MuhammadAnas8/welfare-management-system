@@ -39,7 +39,7 @@ export function ReportTable<Row>({
         {title}
       </Text>
       <View style={{ fontSize }}>
-        <View style={styles.tableHeader}>
+        <View style={styles.tableHeader} fixed>
           {columns.map((column) => (
             <Text key={column.header} style={cellStyle(column)}>
               {column.header}

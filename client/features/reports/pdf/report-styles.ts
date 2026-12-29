@@ -14,6 +14,8 @@ export const FONTS = { latin: "Manrope", urdu: "Noto Naskh Arabic" };
 
 const PAGE_MARGIN = 36;
 
+// Don't use lineHeight: react-pdf applies it again on every page, so the text of
+// a long report grows until making the PDF fails
 export const styles = StyleSheet.create({
   page: {
     paddingTop: 100,
@@ -22,7 +24,6 @@ export const styles = StyleSheet.create({
     // The second font is used for letters the first one doesn't have
     fontFamily: [FONTS.latin, FONTS.urdu],
     fontSize: 9,
-    lineHeight: 1.4,
     color: COLORS.text,
   },
 
@@ -40,7 +41,6 @@ export const styles = StyleSheet.create({
   letterheadText: { flex: 1, marginLeft: 10 },
   organization: {
     fontSize: 19,
-    lineHeight: 1.2,
     fontWeight: 700,
     color: COLORS.primary,
   },
@@ -60,7 +60,7 @@ export const styles = StyleSheet.create({
     color: COLORS.mutedText,
   },
 
-  title: { fontSize: 15, lineHeight: 1.3, fontWeight: 700 },
+  title: { fontSize: 15, fontWeight: 700 },
   muted: { color: COLORS.mutedText },
   small: { fontSize: 7.5, color: COLORS.mutedText },
   bold: { fontWeight: 700 },
@@ -109,6 +109,7 @@ export const styles = StyleSheet.create({
     fontWeight: 700,
   },
   right: { textAlign: "right" },
+  cardAmount: { alignItems: "flex-end" },
 
   tableHeader: {
     flexDirection: "row",

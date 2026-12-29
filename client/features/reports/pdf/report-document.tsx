@@ -78,7 +78,7 @@ function Balance({ card, width }: { card: BalanceCard; width: string }) {
       {rows.map(({ label, amount, hint }) => (
         <View key={label} style={styles.cardRow}>
           <Text style={styles.muted}>{label}</Text>
-          <View style={styles.right}>
+          <View style={styles.cardAmount}>
             <Text>{format(amount)}</Text>
             {hint && <Text style={styles.small}>{hint}</Text>}
           </View>

@@ -2,19 +2,26 @@
 export class DonationResponseDto {
   id!: string;
   donor_name!: string;
-  donor_phone?: string;
+  donor_phone?: string | null;
 
   amount!: number;
   currency!: string;
 
-  branch_id!: string;
+  /** null is Head Office */
+  branch_id!: string | null;
   branch_name!: string;
 
   created_by!: string;
   created_by_name!: string;
 
-  voided_by?: string;
-  voided_by_name?: string;
+  /** When the money was given. created_at is when it was recorded. */
+  donation_date!: string;
+  payment_method!: string | null;
+
+  is_voided!: boolean;
+  void_reason!: string | null;
+  voided_at!: string | null;
+  voided_by_name?: string | null;
 
   created_at!: string;
 }

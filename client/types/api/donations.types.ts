@@ -17,24 +17,39 @@ export interface Currency {
   is_active: boolean;
 }
 
-/** Item in the donations list. Voided donations are not listed. */
+/** wallet: JazzCash, Easypaisa and similar */
+export type PaymentMethod = "cash" | "bank" | "wallet";
+
+/** Item in the donations list */
 export interface Donation {
   id: string;
   donor_name: string;
   donor_phone: string | null;
   amount: number;
   currency: CurrencyCode;
-  branch_id: string;
+  /** null is Head Office */
+  branch_id: string | null;
+  /** "Head Office" when there is no branch */
   branch_name: string;
+  /** When the money was given, as YYYY-MM-DD */
+  donation_date: string;
+  /** null for older donations */
+  payment_method: PaymentMethod | null;
+  is_voided: boolean;
+  void_reason: string | null;
+  voided_at: string | null;
+  voided_by_name?: string | null;
   created_by: string;
   created_by_name: string;
+  /** When it was recorded */
   created_at: string;
 }
 
 /** Returned by every other donation endpoint: void details, but no names */
 export interface DonationRecord {
   id: string;
-  branch_id: string;
+  /** null is Head Office */
+  branch_id: string | null;
   donor_name: string;
   donor_phone: string | null;
   amount: number;
@@ -52,13 +67,27 @@ export interface DonationRecord {
 
 export interface DonationListParams extends PaginationParams {
   branch_id?: string;
+  /** Only donations given directly to Head Office */
+  head_office?: true;
+  /** Only active ones when left out */
+  status?: "voided";
+  /** Part of the donor's name or phone */
+  search?: string;
+  /** First and last donation date, as YYYY-MM-DD */
+  from?: string;
+  to?: string;
 }
 
 export interface CreateDonationInput {
-  branch_id: string;
+  /** Made by the form, so a repeated save is not saved twice */
+  id: string;
+  /** Leave out for Head Office */
+  branch_id?: string;
+  donation_date: string;
+  payment_method: PaymentMethod;
   donor_name: string;
   donor_phone?: string;
-  /** In the branch's currency */
+  /** In the branch's currency, or PKR for Head Office */
   amount: number;
 }
 
@@ -66,5 +95,7 @@ export interface UpdateDonationInput {
   donor_name?: string;
   /** null clears it */
   donor_phone?: string | null;
+  donation_date?: string;
+  payment_method?: PaymentMethod;
   amount?: number;
 }

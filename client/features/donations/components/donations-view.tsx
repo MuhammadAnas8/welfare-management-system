@@ -7,10 +7,17 @@ import { HandCoins, Plus } from "lucide-react";
 import { VoidDialog } from "@/components/forms/void-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { RecordRow } from "@/components/shared/record-row";
+import { FilterBar } from "@/components/shared/filter-bar";
+import { SearchInput } from "@/components/shared/search-input";
+import { SelectFilter } from "@/components/shared/select-filter";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable } from "@/components/tables/data-table";
 import { useAllBranches } from "@/features/branches/branches.queries";
 import { BranchFilter } from "@/features/branches/components/branch-filter";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermissions } from "@/hooks/use-permissions";
+import { HEAD_OFFICE } from "@/lib/constants/organization";
+import { getPeriodDays, PERIOD_LABELS, type Period } from "@/lib/dates";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Donation } from "@/types/api/donations.types";
 
@@ -25,9 +32,14 @@ const columns: ColumnDef<Donation>[] = [
     header: "Donor",
     cell: ({ row: { original } }) => (
       <>
-        <p className="font-medium">{original.donor_name}</p>
+        <p className="font-medium">
+          {original.donor_name}{" "}
+          {original.is_voided && <StatusBadge status="voided" />}
+        </p>
         {original.donor_phone && (
-          <p className="text-xs text-muted-foreground">{original.donor_phone}</p>
+          <p className="text-xs text-muted-foreground">
+            {original.donor_phone}
+          </p>
         )}
       </>
     ),
@@ -44,12 +56,12 @@ const columns: ColumnDef<Donation>[] = [
       </span>
     ),
   },
-  { accessorKey: "branch_name", header: "Branch" },
+  { accessorKey: "branch_name", header: "Given to" },
   { accessorKey: "created_by_name", header: "Recorded by" },
   {
-    accessorKey: "created_at",
+    accessorKey: "donation_date",
     header: "Date",
-    cell: ({ row }) => formatDate(row.original.created_at),
+    cell: ({ row }) => formatDate(row.original.donation_date),
   },
 ];
 
@@ -59,13 +71,24 @@ type OpenDialog =
 
 export function DonationsView() {
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState<string>();
+  const [period, setPeriod] = useState<Period>();
+  const [status, setStatus] = useState<"voided">();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
-  const donations = useDonations({ page, branch_id: branchId });
+  const donations = useDonations({
+    page,
+    ...(branchId === HEAD_OFFICE
+      ? { head_office: true }
+      : { branch_id: branchId }),
+    ...getPeriodDays(period),
+    status,
+    search: useDebouncedValue(search.trim()) || undefined,
+  });
   const { data: branches = [] } = useAllBranches();
   const voidDonation = useVoidDonation();
-  const { canRecordInBranch, canManageBranch } = usePermissions();
+  const { isHeadOffice, canRecordInBranch, canManageBranch } = usePermissions();
 
   const recordableBranches = branches.filter(
     (branch) => branch.is_active && canRecordInBranch(branch.id)
@@ -78,6 +101,7 @@ export function DonationsView() {
     header: () => <span className="sr-only">Actions</span>,
     meta: { align: "right" },
     cell: ({ row: { original: donation } }) =>
+      !donation.is_voided &&
       canManageBranch(donation.branch_id) && (
         <DonationActions
           donation={donation}
@@ -86,8 +110,8 @@ export function DonationsView() {
         />
       ),
   };
-  const hasActions = rows?.some((row) =>
-    canManageBranch(row.branch_id)
+  const hasActions = rows?.some(
+    (row) => !row.is_voided && canManageBranch(row.branch_id)
   );
 
   function handleVoid(donation: Donation, reason: string) {
@@ -109,7 +133,7 @@ export function DonationsView() {
         title="Donations"
         description="Record and review donations."
         primaryAction={
-          recordableBranches.length > 0
+          isHeadOffice || recordableBranches.length > 0
             ? {
                 label: "Record donation",
                 icon: Plus,
@@ -119,13 +143,46 @@ export function DonationsView() {
         }
       />
 
-      <BranchFilter
-        value={branchId}
-        onChange={(next) => {
-          setBranchId(next);
-          setPage(1);
-        }}
-      />
+      <div className="flex flex-col gap-2 xl:flex-row">
+        <SearchInput
+          label="Search by donor or phone"
+          value={search}
+          onChange={(next) => {
+            setSearch(next);
+            setPage(1);
+          }}
+        />
+        <FilterBar>
+          <BranchFilter
+            withHeadOffice
+            value={branchId}
+            onChange={(next) => {
+              setBranchId(next);
+              setPage(1);
+            }}
+          />
+          <SelectFilter
+            label="Filter by date"
+            allLabel="Any date"
+            options={PERIOD_LABELS}
+            value={period}
+            onChange={(next) => {
+              setPeriod(next);
+              setPage(1);
+            }}
+          />
+          <SelectFilter
+            label="Filter by status"
+            allLabel="Not voided"
+            options={{ voided: "Voided" }}
+            value={status}
+            onChange={(next) => {
+              setStatus(next);
+              setPage(1);
+            }}
+          />
+        </FilterBar>
+      </div>
 
       <DataTable
         columns={hasActions ? [...columns, actionsColumn] : columns}
@@ -138,11 +195,12 @@ export function DonationsView() {
               <>
                 {donation.branch_name} ·{" "}
                 <span className="whitespace-nowrap">
-                  {formatDate(donation.created_at)}
+                  {formatDate(donation.donation_date)}
                 </span>
               </>
             }
             value={formatCurrency(donation.amount, donation.currency)}
+            badge={donation.is_voided && <StatusBadge status="voided" />}
             onClick={() => setDialog({ type: "details", donation })}
           />
         )}
@@ -150,13 +208,19 @@ export function DonationsView() {
         isRefreshing={donations.isPlaceholderData}
         error={donations.error}
         onRetry={donations.refetch}
-        empty={{
-          icon: HandCoins,
-          title: "No donations yet",
-          description: branchId
-            ? "This branch has no donations."
-            : "Recorded donations will show here.",
-        }}
+        empty={
+          search || branchId || period || status
+            ? {
+                icon: HandCoins,
+                title: "No donations found",
+                description: "Nothing matches these filters.",
+              }
+            : {
+                icon: HandCoins,
+                title: "No donations yet",
+                description: "Recorded donations will show here.",
+              }
+        }
         pagination={donations.data?.meta}
         onPageChange={setPage}
       />

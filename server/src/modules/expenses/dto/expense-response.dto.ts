@@ -68,6 +68,9 @@ export class ExpenseResponseDto {
   @ApiProperty({ nullable: true })
   voided_at!: string | null;
 
+  @ApiProperty({ required: false })
+  voided_by_name?: string;
+
   @ApiProperty()
   created_at!: string;
 

@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { usePermissions } from "@/hooks/use-permissions";
+import { HEAD_OFFICE } from "@/lib/constants/organization";
 
 import { useAllBranches } from "../branches.queries";
 
@@ -19,6 +20,8 @@ interface BranchFilterProps {
   onChange: (branchId: string | undefined) => void;
   /** Only list branches the user manages */
   managedOnly?: boolean;
+  /** Also offer Head Office, as HEAD_OFFICE, to its admins */
+  withHeadOffice?: boolean;
 }
 
 /** Lists the branches the user can view. Hidden when there is nothing to choose. */
@@ -26,14 +29,16 @@ export function BranchFilter({
   value,
   onChange,
   managedOnly = false,
+  withHeadOffice = false,
 }: BranchFilterProps) {
   const { data: branches = [] } = useAllBranches();
-  const { canViewBranch, canManageBranch } = usePermissions();
+  const { isHeadOffice, canViewBranch, canManageBranch } = usePermissions();
   const visible = branches.filter(({ id }) =>
     managedOnly ? canManageBranch(id) : canViewBranch(id)
   );
 
-  if (visible.length < 2) return null;
+  const offersHeadOffice = withHeadOffice && isHeadOffice;
+  if (visible.length + Number(offersHeadOffice) < 2) return null;
 
   return (
     <Select
@@ -44,7 +49,12 @@ export function BranchFilter({
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value={ALL}>All branches</SelectItem>
+        <SelectItem value={ALL}>
+          {offersHeadOffice ? "Everyone" : "All branches"}
+        </SelectItem>
+        {offersHeadOffice && (
+          <SelectItem value={HEAD_OFFICE}>Head Office</SelectItem>
+        )}
         {visible.map((branch) => (
           <SelectItem key={branch.id} value={branch.id}>
             {branch.name}

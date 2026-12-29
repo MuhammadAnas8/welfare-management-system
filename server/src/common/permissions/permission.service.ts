@@ -92,6 +92,37 @@ export class PermissionService {
     }
   }
 
+  /** Like checkBranchAccess, where no branch means Head Office */
+  checkHolderAccess(
+    user: User,
+    branchId: string | null | undefined,
+    allowedRoles?: BranchRole[],
+  ) {
+    if (branchId) {
+      this.checkBranchAccess(user, branchId, allowedRoles);
+    } else if (!this.isGlobalAdmin(user)) {
+      throw new ForbiddenException(
+        'Only Head Office admins can do this for Head Office',
+      );
+    }
+  }
+
+  /**
+   * Whether the user can say that money arrived. Head Office admins can act for a
+   * branch in everything else, but only the branch knows what it really got.
+   */
+  canConfirmMoney(user: User, branchId: string | null): boolean {
+    if (!branchId) return this.isGlobalAdmin(user);
+    return this.getAdminBranches(user).includes(branchId);
+  }
+
+  /** Branches the user was made an admin of, also for Head Office admins */
+  getAdminBranches(user: User): string[] {
+    return (user.user_branch_roles || [])
+      .filter((r) => r.branch_role === BranchRole.ADMIN)
+      .map((r) => r.branch_id);
+  }
+
   /**
    * Calculate a flat permissions object for frontend usage
    */

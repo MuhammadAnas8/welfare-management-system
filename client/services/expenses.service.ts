@@ -17,7 +17,7 @@ export const expensesService = {
   /** Approved, pending or draft, depending on the user's role and the fund source */
   create: (input: CreateExpenseInput) => http.post<Expense>(urls.list, input),
 
-  /** Only drafts can be edited */
+  /** Drafts, and approved expenses for 7 days */
   update: (id: string, input: UpdateExpenseInput) =>
     http.patch<Expense>(urls.detail(id), input),
 

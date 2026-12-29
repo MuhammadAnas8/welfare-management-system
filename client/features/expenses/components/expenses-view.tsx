@@ -1,19 +1,29 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus, Receipt } from "lucide-react";
 
 import { VoidDialog } from "@/components/forms/void-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { RecordRow } from "@/components/shared/record-row";
+import { FilterBar } from "@/components/shared/filter-bar";
+import { SearchInput } from "@/components/shared/search-input";
+import { SelectFilter } from "@/components/shared/select-filter";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable } from "@/components/tables/data-table";
 import { useAllBranches } from "@/features/branches/branches.queries";
 import { BranchFilter } from "@/features/branches/components/branch-filter";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermissions } from "@/hooks/use-permissions";
+import { getPeriodDays, PERIOD_LABELS, type Period } from "@/lib/dates";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { Expense, ExpenseStatus } from "@/types/api/expenses.types";
+import type {
+  Expense,
+  ExpenseCategory,
+  ExpenseFilterStatus,
+} from "@/types/api/expenses.types";
 
 import {
   useExpenses,
@@ -21,29 +31,49 @@ import {
   useVoidExpense,
 } from "../expenses.queries";
 import {
+  EXPENSE_CATEGORY_LABELS,
+  EXPENSE_FILTER_LABELS,
   EXPENSE_STATUS_LABELS,
   FUND_SOURCE_LABELS,
   getCategoryLabel,
 } from "../expenses.utils";
 import { ExpenseDetailsDialog } from "./expense-details-dialog";
 import { ExpenseFormDialog } from "./expense-form-dialog";
-import { ExpenseStatusFilter } from "./expense-status-filter";
 
 type OpenDialog =
   | { type: "create" }
   | { type: "details" | "edit" | "reject" | "void"; expense: Expense };
 
-function ExpenseStatusBadge({ status }: { status: ExpenseStatus }) {
+function ExpenseStatusBadge({ expense }: { expense: Expense }) {
+  const { status, is_voided } = expense;
+  if (is_voided) return <StatusBadge status="voided" />;
+
   return <StatusBadge status={status} label={EXPENSE_STATUS_LABELS[status]} />;
 }
 
 export function ExpensesView() {
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState<string>();
-  const [status, setStatus] = useState<ExpenseStatus>();
+  const [category, setCategory] = useState<ExpenseCategory>();
+  const [period, setPeriod] = useState<Period>();
+  // The dashboard links to the expenses that wait for the user
+  const linkedStatus = useSearchParams().get("status") ?? "";
+  const [status, setStatus] = useState(
+    Object.hasOwn(EXPENSE_FILTER_LABELS, linkedStatus)
+      ? (linkedStatus as ExpenseFilterStatus)
+      : undefined
+  );
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
-  const expenses = useExpenses({ page, branch_id: branchId, status });
+  const expenses = useExpenses({
+    page,
+    branch_id: branchId,
+    status,
+    category,
+    ...getPeriodDays(period),
+    search: useDebouncedValue(search.trim()) || undefined,
+  });
   const { data: branches = [] } = useAllBranches();
   const rejectExpense = useRejectExpense();
   const voidExpense = useVoidExpense();
@@ -110,7 +140,7 @@ export function ExpensesView() {
     {
       accessorKey: "status",
       header: "Status",
-      cell: ({ row }) => <ExpenseStatusBadge status={row.original.status} />,
+      cell: ({ row }) => <ExpenseStatusBadge expense={row.original} />,
     },
     {
       accessorKey: "expense_date",
@@ -135,21 +165,54 @@ export function ExpensesView() {
         }
       />
 
-      <div className="flex gap-2 *:min-w-0">
-        <BranchFilter
-          value={branchId}
+      <div className="flex flex-col gap-2 2xl:flex-row">
+        <SearchInput
+          label="Search by title or number"
+          value={search}
           onChange={(next) => {
-            setBranchId(next);
+            setSearch(next);
             setPage(1);
           }}
         />
-        <ExpenseStatusFilter
-          value={status}
-          onChange={(next) => {
-            setStatus(next);
-            setPage(1);
-          }}
-        />
+        <FilterBar>
+          <BranchFilter
+            value={branchId}
+            onChange={(next) => {
+              setBranchId(next);
+              setPage(1);
+            }}
+          />
+          <SelectFilter
+            label="Filter by status"
+            allLabel="All statuses"
+            options={EXPENSE_FILTER_LABELS}
+            value={status}
+            onChange={(next) => {
+              setStatus(next);
+              setPage(1);
+            }}
+          />
+          <SelectFilter
+            label="Filter by category"
+            allLabel="All categories"
+            options={EXPENSE_CATEGORY_LABELS}
+            value={category}
+            onChange={(next) => {
+              setCategory(next);
+              setPage(1);
+            }}
+          />
+          <SelectFilter
+            label="Filter by date"
+            allLabel="Any date"
+            options={PERIOD_LABELS}
+            value={period}
+            onChange={(next) => {
+              setPeriod(next);
+              setPage(1);
+            }}
+          />
+        </FilterBar>
       </div>
 
       <DataTable
@@ -169,7 +232,7 @@ export function ExpensesView() {
               </>
             }
             value={formatCurrency(expense.amount, expense.currency)}
-            badge={<ExpenseStatusBadge status={expense.status} />}
+            badge={<ExpenseStatusBadge expense={expense} />}
             onClick={() => setDialog({ type: "details", expense })}
           />
         )}
@@ -178,7 +241,7 @@ export function ExpensesView() {
         error={expenses.error}
         onRetry={expenses.refetch}
         empty={
-          branchId || status
+          search || branchId || status || category || period
             ? {
                 icon: Receipt,
                 title: "No expenses found",

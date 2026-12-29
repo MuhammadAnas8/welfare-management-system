@@ -22,6 +22,11 @@ export const http = {
     return response.data.data;
   },
 
+  async put<T>(url: string, body?: unknown): Promise<T> {
+    const response = await api.put<ApiResponse<T>>(url, body);
+    return response.data.data;
+  },
+
   async patch<T>(url: string, body?: unknown): Promise<T> {
     const response = await api.patch<ApiResponse<T>>(url, body);
     return response.data.data;

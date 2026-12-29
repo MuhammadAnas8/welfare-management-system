@@ -1,12 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { ColumnDef } from "@tanstack/react-table";
 import { ArrowLeftRight, Send } from "lucide-react";
 
+import { ConfirmDialog } from "@/components/forms/confirm-dialog";
 import { VoidDialog } from "@/components/forms/void-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { RecordRow } from "@/components/shared/record-row";
+import { FilterBar } from "@/components/shared/filter-bar";
+import { SelectFilter } from "@/components/shared/select-filter";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { DataTable } from "@/components/tables/data-table";
 import { Button } from "@/components/ui/button";
@@ -15,14 +19,24 @@ import { BranchFilter } from "@/features/branches/components/branch-filter";
 import { useDashboardStats } from "@/features/dashboard/dashboard.queries";
 import { usePermissions } from "@/hooks/use-permissions";
 import { formatCurrency, formatDate } from "@/lib/format";
-import type { Transfer } from "@/types/api/transfers.types";
+import type {
+  Transfer,
+  TransferFilterStatus,
+} from "@/types/api/transfers.types";
 
-import { useRejectTransfer, useTransfers } from "../transfers.queries";
+import {
+  useRejectTransfer,
+  useTransfers,
+  useUndoReceiveTransfer,
+} from "../transfers.queries";
 import {
   formatTransferAmount,
+  getSenderName,
   getTransferTitle,
+  TRANSFER_FILTER_LABELS,
   TRANSFER_STATUS_LABELS,
 } from "../transfers.utils";
+import { CorrectTransferDialog } from "./correct-transfer-dialog";
 import { ReceiveMoneyDialog } from "./receive-money-dialog";
 import { RequestFundsDialog } from "./request-funds-dialog";
 import { SendMoneyDialog } from "./send-money-dialog";
@@ -30,18 +44,29 @@ import { TransferDetailsDialog } from "./transfer-details-dialog";
 
 type OpenDialog =
   | { type: "send" | "request" }
-  | { type: "details" | "assign" | "receive" | "reject"; transfer: Transfer };
+  | {
+      type: "details" | "assign" | "receive" | "correct" | "undo" | "reject";
+      transfer: Transfer;
+    };
 
 export function TransfersView() {
   const [page, setPage] = useState(1);
   const [branchId, setBranchId] = useState<string>();
+  // The dashboard links to the transfers that wait for the user
+  const linkedStatus = useSearchParams().get("status") ?? "";
+  const [status, setStatus] = useState(
+    Object.hasOwn(TRANSFER_FILTER_LABELS, linkedStatus)
+      ? (linkedStatus as TransferFilterStatus)
+      : undefined
+  );
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
-  const transfers = useTransfers({ page, branch_id: branchId });
+  const transfers = useTransfers({ page, branch_id: branchId, status });
   const { data: branches = [] } = useAllBranches();
   // Loaded here so the balances are ready when the form opens
   const { data: stats } = useDashboardStats();
   const rejectTransfer = useRejectTransfer();
+  const undoReceive = useUndoReceiveTransfer();
   const { isHeadOffice, canManageBranch } = usePermissions();
 
   const managedBranches = branches.filter(
@@ -130,13 +155,25 @@ export function TransfersView() {
         }
       />
 
-      <BranchFilter
-        value={branchId}
-        onChange={(next) => {
-          setBranchId(next);
-          setPage(1);
-        }}
-      />
+      <FilterBar>
+        <BranchFilter
+          value={branchId}
+          onChange={(next) => {
+            setBranchId(next);
+            setPage(1);
+          }}
+        />
+        <SelectFilter
+          label="Filter by status"
+          allLabel="All statuses"
+          options={TRANSFER_FILTER_LABELS}
+          value={status}
+          onChange={(next) => {
+            setStatus(next);
+            setPage(1);
+          }}
+        />
+      </FilterBar>
 
       <DataTable
         columns={columns}
@@ -160,11 +197,19 @@ export function TransfersView() {
         isRefreshing={transfers.isPlaceholderData}
         error={transfers.error}
         onRetry={transfers.refetch}
-        empty={{
-          icon: ArrowLeftRight,
-          title: "No transfers yet",
-          description: "Money sent and asked for will show here.",
-        }}
+        empty={
+          branchId || status
+            ? {
+                icon: ArrowLeftRight,
+                title: "No transfers found",
+                description: "Nothing matches these filters.",
+              }
+            : {
+                icon: ArrowLeftRight,
+                title: "No transfers yet",
+                description: "Money sent and asked for will show here.",
+              }
+        }
         pagination={transfers.data?.meta}
         onPageChange={setPage}
       />
@@ -178,6 +223,7 @@ export function TransfersView() {
           transfer={dialog.transfer}
           onAssign={() => setDialog({ ...dialog, type: "assign" })}
           onReceive={() => setDialog({ ...dialog, type: "receive" })}
+          onCorrect={() => setDialog({ ...dialog, type: "correct" })}
           onReject={() => setDialog({ ...dialog, type: "reject" })}
           onClose={closeDialog}
         />
@@ -187,6 +233,25 @@ export function TransfersView() {
       )}
       {dialog?.type === "receive" && (
         <ReceiveMoneyDialog transfer={dialog.transfer} onClose={closeDialog} />
+      )}
+      {dialog?.type === "correct" && (
+        <CorrectTransferDialog
+          transfer={dialog.transfer}
+          onUndo={() => setDialog({ ...dialog, type: "undo" })}
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.type === "undo" && (
+        <ConfirmDialog
+          title="Money never arrived"
+          description={`The ${formatTransferAmount(dialog.transfer)} from ${getSenderName(dialog.transfer)} will be marked as on the way again. Head Office can then return it to the sender.`}
+          confirmLabel="It never arrived"
+          isSubmitting={undoReceive.isPending}
+          onConfirm={() =>
+            undoReceive.mutate(dialog.transfer.id, { onSuccess: closeDialog })
+          }
+          onClose={closeDialog}
+        />
       )}
       {dialog?.type === "reject" && (
         <VoidDialog

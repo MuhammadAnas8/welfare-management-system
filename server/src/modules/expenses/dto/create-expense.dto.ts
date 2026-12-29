@@ -9,9 +9,10 @@ import {
   Min,
   IsDateString,
 } from 'class-validator';
+import { ClientIdDto } from '../../../common/dto/client-id.dto.js';
 import { ExpenseCategory, FundSource } from '../enums/expense.enum.js';
 
-export class CreateExpenseDto {
+export class CreateExpenseDto extends ClientIdDto {
   @ApiProperty({ example: 'branch-uuid' })
   @IsUUID()
   @IsNotEmpty()

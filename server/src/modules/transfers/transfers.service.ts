@@ -4,7 +4,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service.js';
-import { PaginationDto } from '../../common/dto/pagination.dto.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { BranchesService } from '../branches/branches.service.js';
@@ -12,15 +11,20 @@ import { BranchRole } from '../users/enums/roles.enum.js';
 import { User } from '../users/interfaces/user.interface.js';
 import {
   AssignTransferDto,
+  CorrectTransferDto,
   ReceiveTransferDto,
   RejectTransferDto,
   RequestTransferDto,
   SendTransferDto,
 } from './dto/transfer.dto.js';
+import { TO_CONFIRM, TransferFilterDto } from './dto/transfer-filter.dto.js';
 import { TransferStatus } from './enums/transfer-status.enum.js';
 import { Transfer } from './interfaces/transfer.interface.js';
 
 const TABLE = 'donation_transfers';
+
+/** For correcting a received transfer. The database has the same rule. */
+const EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * Moves money between branches and Head Office. A null branch is Head Office.
@@ -37,7 +41,13 @@ export class TransfersService {
 
   /** Branches send to Head Office. Only HO admins can send anywhere else. */
   async send(dto: SendTransferDto, currentUser: User): Promise<Transfer> {
-    const { from_branch_id = null, to_branch_id = null, amount, notes } = dto;
+    const {
+      id,
+      from_branch_id = null,
+      to_branch_id = null,
+      amount,
+      notes,
+    } = dto;
 
     if (from_branch_id && !to_branch_id) {
       this.permissionService.checkBranchAccess(currentUser, from_branch_id, [
@@ -50,16 +60,20 @@ export class TransfersService {
       );
     }
     this.checkDifferent(from_branch_id, to_branch_id);
-    if (to_branch_id) await this.branchesService.checkActive(to_branch_id);
+    if (to_branch_id) {
+      await this.branchesService.checkActive(to_branch_id);
+      await this.checkCanBeConfirmed(to_branch_id);
+    }
 
     return this.insert(
       {
+        id,
         from_branch_id,
         to_branch_id,
         amount_original: amount,
         notes,
-        status: TransferStatus.PENDING,
       },
+      TransferStatus.PENDING,
       'TRANSFER_SEND',
       currentUser,
     );
@@ -73,11 +87,12 @@ export class TransfersService {
 
     return this.insert(
       {
+        id: dto.id,
         to_branch_id: dto.branch_id,
         requested_amount: dto.amount,
         notes: dto.reason,
-        status: TransferStatus.REQUESTED,
       },
+      TransferStatus.REQUESTED,
       'TRANSFER_REQUEST',
       currentUser,
     );
@@ -96,6 +111,9 @@ export class TransfersService {
     const transfer = await this.getOrThrow(id);
     const from_branch_id = dto.from_branch_id ?? null;
     this.checkDifferent(from_branch_id, transfer.to_branch_id);
+    if (transfer.to_branch_id) {
+      await this.checkCanBeConfirmed(transfer.to_branch_id);
+    }
 
     return this.changeStatus(
       transfer,
@@ -117,19 +135,7 @@ export class TransfersService {
     currentUser: User,
   ): Promise<Transfer> {
     const transfer = await this.getOrThrow(id);
-
-    if (transfer.to_branch_id) {
-      this.permissionService.checkBranchAccess(
-        currentUser,
-        transfer.to_branch_id,
-        [BranchRole.ADMIN],
-      );
-    } else {
-      this.checkHeadOffice(
-        currentUser,
-        'Only Head Office admins can confirm this transfer',
-      );
-    }
+    this.checkReceiver(transfer, currentUser);
 
     return this.changeStatus(
       transfer,
@@ -141,6 +147,76 @@ export class TransfersService {
         status: TransferStatus.RECEIVED,
       },
       'TRANSFER_RECEIVE',
+      currentUser,
+    );
+  }
+
+  /**
+   * For typing mistakes. Each side corrects its own amount: nobody but the
+   * receiver changes what arrived. The database checks both balances again.
+   */
+  async correct(
+    id: string,
+    { amount, received_amount }: CorrectTransferDto,
+    currentUser: User,
+  ): Promise<Transfer> {
+    const transfer = await this.getOrThrow(id);
+    const { status } = transfer;
+
+    if (
+      status !== TransferStatus.PENDING &&
+      status !== TransferStatus.RECEIVED
+    ) {
+      throw new BadRequestException(
+        'Only money that was sent can be corrected',
+      );
+    }
+    if (amount === undefined && received_amount === undefined) {
+      throw new BadRequestException('Enter the right amount');
+    }
+    if (amount !== undefined) {
+      this.permissionService.checkHolderAccess(
+        currentUser,
+        transfer.from_branch_id,
+        [BranchRole.ADMIN],
+      );
+    }
+    if (received_amount !== undefined) {
+      this.checkReceiver(transfer, currentUser);
+      if (status !== TransferStatus.RECEIVED) {
+        throw new BadRequestException('Confirm that the money arrived first');
+      }
+    }
+    this.checkEditWindow(transfer);
+
+    return this.changeStatus(
+      transfer,
+      status,
+      {
+        ...(amount !== undefined && { amount_original: amount }),
+        ...(received_amount !== undefined && { received_amount }),
+      },
+      'TRANSFER_CORRECT',
+      currentUser,
+    );
+  }
+
+  /** For money that was confirmed but never came. It is on the way again. */
+  async undoReceive(id: string, currentUser: User): Promise<Transfer> {
+    const transfer = await this.getOrThrow(id);
+    this.checkReceiver(transfer, currentUser);
+    this.checkEditWindow(transfer);
+
+    return this.changeStatus(
+      transfer,
+      TransferStatus.RECEIVED,
+      {
+        status: TransferStatus.PENDING,
+        received_amount: null,
+        received_by: null,
+        received_at: null,
+      },
+      'TRANSFER_UNDO_RECEIVE',
       currentUser,
     );
   }
@@ -182,11 +258,8 @@ export class TransfersService {
     );
   }
 
-  async findAll(
-    currentUser: User,
-    pagination: PaginationDto,
-    branchId?: string,
-  ) {
+  async findAll(currentUser: User, filter: TransferFilterDto) {
+    const { branch_id: branchId, status } = filter;
     let query = this.supabase.service.from(TABLE).select(
       `
         *,
@@ -207,19 +280,37 @@ export class TransfersService {
       );
     }
 
+    if (status === TO_CONFIRM) {
+      const confirms = this.permissionService
+        .getAdminBranches(currentUser)
+        .map((id) => `to_branch_id.eq.${id}`);
+      if (this.permissionService.isGlobalAdmin(currentUser)) {
+        confirms.push('to_branch_id.is.null');
+      }
+      query = query.eq('status', TransferStatus.PENDING);
+      query =
+        confirms.length > 0
+          ? query.or(confirms.join(','))
+          : query.in('to_branch_id', []);
+    } else if (status) {
+      query = query.eq('status', status);
+    }
+
     const result = await this.supabase.paginate<any>(
       query.order('submitted_at', { ascending: false }),
-      pagination,
+      filter,
     );
 
     return {
       ...result,
-      data: result.data.map(({ from_branch, to_branch, submitter, ...row }) => ({
-        ...row,
-        from_branch_name: from_branch?.name ?? null,
-        to_branch_name: to_branch?.name ?? null,
-        submitted_by_name: submitter?.full_name,
-      })),
+      data: result.data.map(
+        ({ from_branch, to_branch, submitter, ...row }) => ({
+          ...row,
+          from_branch_name: from_branch?.name ?? null,
+          to_branch_name: to_branch?.name ?? null,
+          submitted_by_name: submitter?.full_name,
+        }),
+      ),
     };
   }
 
@@ -233,6 +324,49 @@ export class TransfersService {
   private checkHeadOffice(user: User, message: string) {
     if (!this.permissionService.isGlobalAdmin(user)) {
       throw new ForbiddenException(message);
+    }
+  }
+
+  private checkReceiver(transfer: Transfer, user: User) {
+    const { to_branch_id } = transfer;
+    if (this.permissionService.canConfirmMoney(user, to_branch_id)) return;
+
+    throw new ForbiddenException(
+      to_branch_id
+        ? 'Only an admin of the receiving branch can confirm what arrived'
+        : 'Only Head Office admins can confirm this transfer',
+    );
+  }
+
+  /** Money sent to a branch without an admin would be on the way forever */
+  private async checkCanBeConfirmed(branchId: string) {
+    const admins = await this.supabase.query<unknown[]>(
+      this.supabase.service
+        .from('user_branch_roles')
+        .select(
+          'id, user:users!user_branch_roles_user_id_fkey!inner (is_active)',
+        )
+        .eq('branch_id', branchId)
+        .eq('branch_role', BranchRole.ADMIN)
+        .eq('user.is_active', true)
+        .limit(1),
+    );
+    if (admins.length === 0) {
+      throw new BadRequestException(
+        'The receiving branch has no admin to confirm the money. Add one in Users first.',
+      );
+    }
+  }
+
+  /** Nothing is final until the money arrives. After that there are 7 days. */
+  private checkEditWindow({ received_at }: Transfer) {
+    if (
+      received_at &&
+      Date.now() > new Date(received_at).getTime() + EDIT_WINDOW_MS
+    ) {
+      throw new BadRequestException(
+        "This transfer was received more than 7 days ago, so it can't change",
+      );
     }
   }
 
@@ -250,18 +384,30 @@ export class TransfersService {
   }
 
   private async insert(
-    values: Partial<Transfer>,
+    form: Partial<Transfer>,
+    status: TransferStatus,
     action: string,
     currentUser: User,
   ) {
-    const data = await this.supabase.single<Transfer>(
-      this.supabase.service
-        .from(TABLE)
-        .insert({ ...values, submitted_by: currentUser.id })
-        .select()
-        .single(),
+    const values = { ...form, submitted_by: currentUser.id };
+    const result = await this.supabase.service
+      .from(TABLE)
+      .insert({ ...values, status })
+      .select()
+      .single();
+
+    const saved = await this.supabase.findSaved<Transfer>(
+      TABLE,
+      result.error,
+      values,
     );
-    await this.auditService.log(currentUser, action, TABLE, data.id, values);
+    if (saved) return saved;
+    const data = await this.supabase.single<Transfer>(result);
+
+    await this.auditService.log(currentUser, action, TABLE, data.id, {
+      ...form,
+      status,
+    });
     return data;
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
@@ -11,6 +12,7 @@ import { FormTextarea } from "@/components/forms/form-textarea";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { createId } from "@/lib/create-id";
 import type { Branch } from "@/types/api/branches.types";
 
 import { useRequestTransfer } from "../transfers.queries";
@@ -27,6 +29,7 @@ export function RequestFundsDialog({
   onClose,
 }: RequestFundsDialogProps) {
   const requestTransfer = useRequestTransfer();
+  const [id] = useState(createId);
   const { control, handleSubmit } = useForm<
     z.input<typeof requestTransferSchema>,
     unknown,
@@ -51,7 +54,7 @@ export function RequestFundsDialog({
     >
       <form
         onSubmit={handleSubmit((values) =>
-          requestTransfer.mutate(values, { onSuccess: onClose })
+          requestTransfer.mutate({ ...values, id }, { onSuccess: onClose })
         )}
         className="grid gap-4"
         noValidate
@@ -62,7 +65,10 @@ export function RequestFundsDialog({
             name="branch_id"
             label="Branch"
             placeholder="Select a branch"
-            options={branches.map(({ id, name }) => ({ value: id, label: name }))}
+            options={branches.map(({ id, name }) => ({
+              value: id,
+              label: name,
+            }))}
             required
           />
         )}

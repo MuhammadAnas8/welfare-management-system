@@ -37,12 +37,18 @@ export interface Transfer extends TransferRecord {
   submitted_by_name?: string;
 }
 
+/** to_confirm: on the way, and the user is the one who confirms it */
+export type TransferFilterStatus = TransferStatus | "to_confirm";
+
 export interface TransferListParams extends PaginationParams {
   branch_id?: string;
+  status?: TransferFilterStatus;
 }
 
 /** Leave out a branch to mean Head Office */
 export interface SendTransferInput {
+  /** Made by the form, so a repeated save is not saved twice */
+  id: string;
   from_branch_id?: string;
   to_branch_id?: string;
   /** In the sender's currency */
@@ -51,10 +57,20 @@ export interface SendTransferInput {
 }
 
 export interface RequestTransferInput {
+  /** Made by the form, so a repeated save is not saved twice */
+  id: string;
   branch_id: string;
   /** In the branch's currency */
   amount: number;
   reason: string;
+}
+
+/** Only what was wrong */
+export interface CorrectTransferInput {
+  /** What was sent, in the sender's currency */
+  amount?: number;
+  /** What arrived, in the receiver's currency */
+  received_amount?: number;
 }
 
 export type AssignTransferInput = Pick<

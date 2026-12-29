@@ -17,7 +17,10 @@ import {
   DonationRaw,
 } from './interfaces/donation.interface.js';
 import { BranchRole } from '../users/enums/roles.enum.js';
-import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { checkRecordDate } from '../../common/lib/record-date.js';
+import { searchIn } from '../../common/lib/search.js';
+import { DonationFilterDto } from './dto/donation-filter.dto.js';
+import { DonationStatus } from './enums/donation.enum.js';
 import { DonationResponseDto } from './dto/response-donation.dto.js';
 
 @Injectable()
@@ -38,11 +41,19 @@ export class DonationsService {
       amount: d.amount,
       currency: d.currency,
 
-      branch_id: d.branch?.id,
-      branch_name: d.branch?.name,
+      branch_id: d.branch?.id ?? null,
+      branch_name: d.branch?.name ?? 'Head Office',
 
       created_by: d.created_by?.id,
       created_by_name: d.created_by?.full_name,
+
+      donation_date: d.donation_date,
+      payment_method: d.payment_method,
+
+      is_voided: d.is_voided,
+      void_reason: d.void_reason,
+      voided_at: d.voided_at,
+      voided_by_name: d.voided_by?.full_name,
 
       created_at: d.created_at,
     };
@@ -77,24 +88,27 @@ export class DonationsService {
   }
 
   async createDonation(dto: CreateDonationDto, currentUser: User) {
-    this.permissionService.checkBranchAccess(currentUser, dto.branch_id, [
+    this.permissionService.checkHolderAccess(currentUser, dto.branch_id, [
       BranchRole.ADMIN,
       BranchRole.EDITOR,
     ]);
+    checkRecordDate(dto.donation_date);
+    if (dto.branch_id) await this.branchesService.checkActive(dto.branch_id);
 
-    await this.branchesService.checkActive(dto.branch_id);
+    const values = { ...dto, created_by: currentUser.id };
+    const result = await this.supabase.service
+      .from('donations')
+      .insert(values)
+      .select()
+      .single();
 
-    const data = await this.supabase.single<Donation>(
-      this.supabase.service
-        .from('donations')
-        .insert({
-          ...dto,
-          is_voided: false,
-          created_by: currentUser.id,
-        })
-        .select()
-        .single(),
+    const saved = await this.supabase.findSaved<Donation>(
+      'donations',
+      result.error,
+      values,
     );
+    if (saved) return saved;
+    const data = await this.supabase.single<Donation>(result);
 
     await this.auditService.log(
       currentUser,
@@ -106,16 +120,13 @@ export class DonationsService {
     return data;
   }
 
-  async findAllDonations(
-    currentUser: User,
-    pagination: PaginationDto,
-    branchId?: string,
-  ) {
+  async findAllDonations(currentUser: User, filter: DonationFilterDto) {
     let query = this.supabase.service
       .from('donations')
       .select(
         `
-      id, donor_name, donor_phone, amount, currency, created_at,
+      id, donor_name, donor_phone, amount, currency, donation_date, payment_method,
+      is_voided, void_reason, voided_at, created_at,
 
       branch:branches (
         id, name
@@ -123,21 +134,33 @@ export class DonationsService {
 
       created_by:users!donations_created_by_fkey (
         id, full_name
+      ),
+
+      voided_by:users!donations_voided_by_fkey (
+        full_name
       )
       `,
         { count: 'exact' },
       )
-      .eq('is_voided', false);
+      .eq('is_voided', filter.status === DonationStatus.VOIDED);
 
     query = this.permissionService.applyVisibilityFilter(
       query,
       currentUser,
-      branchId,
+      filter.branch_id,
     );
+    if (filter.head_office) query = query.is('branch_id', null);
+    if (filter.from) query = query.gte('donation_date', filter.from);
+    if (filter.to) query = query.lte('donation_date', filter.to);
+
+    const search = searchIn(['donor_name', 'donor_phone'], filter.search);
+    if (search) query = query.or(search);
 
     const result = await this.supabase.paginate<DonationRaw>(
-      query.order('created_at', { ascending: false }),
-      pagination,
+      query
+        .order('donation_date', { ascending: false })
+        .order('created_at', { ascending: false }),
+      filter,
     );
 
     return {
@@ -148,14 +171,14 @@ export class DonationsService {
 
   async findOneDonation(id: string, currentUser: User) {
     const donation = await this.getDonationOrThrow(id);
-    this.permissionService.checkBranchAccess(currentUser, donation.branch_id);
+    this.permissionService.checkHolderAccess(currentUser, donation.branch_id);
 
     return donation;
   }
 
   async update(id: string, dto: UpdateDonationDto, currentUser: User) {
     const donation = await this.getDonationOrThrow(id);
-    this.permissionService.checkBranchAccess(currentUser, donation.branch_id, [
+    this.permissionService.checkHolderAccess(currentUser, donation.branch_id, [
       BranchRole.ADMIN,
     ]);
 
@@ -164,6 +187,7 @@ export class DonationsService {
     }
 
     this.checkEditLock(donation);
+    checkRecordDate(dto.donation_date);
 
     const data = await this.supabase.single<Donation>(
       this.supabase.service
@@ -190,7 +214,7 @@ export class DonationsService {
 
   async void(id: string, dto: VoidDonationDto, currentUser: User) {
     const donation = await this.getDonationOrThrow(id);
-    this.permissionService.checkBranchAccess(currentUser, donation.branch_id, [
+    this.permissionService.checkHolderAccess(currentUser, donation.branch_id, [
       BranchRole.ADMIN,
     ]);
 

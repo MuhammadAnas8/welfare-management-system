@@ -76,7 +76,9 @@ export function ReceiveMoneyDialog({
           name="amount"
           label="Amount received"
           currency={currency}
-          description={rate ? `Rate: ${rate}` : "This can't be changed later."}
+          description={
+            rate ? `Rate: ${rate}` : "You can correct it for 7 days."
+          }
           required
         />
         <DialogFooter>

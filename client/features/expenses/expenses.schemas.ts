@@ -1,10 +1,8 @@
-import { format } from "date-fns";
 import { z } from "zod";
 
-import { isExpenseCategory } from "./expenses.utils";
+import { getToday } from "@/lib/dates";
 
-/** Today in the user's time zone, as YYYY-MM-DD */
-export const getToday = () => format(new Date(), "yyyy-MM-dd");
+import { isExpenseCategory } from "./expenses.utils";
 
 export const expenseSchema = z
   .object({
@@ -18,7 +16,8 @@ export const expenseSchema = z
     expense_date: z
       .string()
       .min(1, "Enter the date")
-      .refine((date) => date <= getToday(), "The date can't be in the future"),
+      .refine((date) => date <= getToday(), "The date can't be in the future")
+      .refine((date) => date >= "2000", "Check the year"),
     description: z.string().trim(),
   })
   .refine(({ category, description }) => category !== "other" || description, {

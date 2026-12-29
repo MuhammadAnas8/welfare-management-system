@@ -16,7 +16,12 @@ import { RejectExpenseDto } from './dto/reject-expense.dto.js';
 import { VoidExpenseDto } from './dto/void-expense.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.gurad.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { User } from '../users/interfaces/user.interface.js';
 import { ExpenseFilterDto } from './dto/expense-filter.dto.js';
@@ -34,10 +39,7 @@ export class ExpensesController {
   @ApiOperation({ summary: 'Get all expenses with pagination and filtering' })
   @ApiOkResponse({ type: [ExpenseResponseDto] })
   @Get()
-  findAll(
-    @CurrentUser() currentUser: User,
-    @Query() query: ExpenseFilterDto,
-  ) {
+  findAll(@CurrentUser() currentUser: User, @Query() query: ExpenseFilterDto) {
     return this.expensesService.findAll(currentUser, query);
   }
 

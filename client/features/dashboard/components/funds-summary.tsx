@@ -45,7 +45,8 @@ function HeadOfficeSummary({
 }) {
   const inBranches = estimatePkr(currencies, (funds) => funds.available);
   const onTheWay =
-    headOffice.on_the_way + estimatePkr(currencies, (funds) => funds.on_the_way);
+    headOffice.on_the_way +
+    estimatePkr(currencies, (funds) => funds.on_the_way);
   const unrated = getUnratedCurrencies(currencies);
 
   return (
@@ -62,7 +63,7 @@ function HeadOfficeSummary({
       ]}
       note={
         unrated.length > 0
-          ? `Estimates leave out ${unrated.join(", ")} until a first transfer is received and sets the rate.`
+          ? `Estimates leave out ${unrated.join(", ")}, which has no rate.`
           : undefined
       }
     />
@@ -89,6 +90,9 @@ export function FundsSummary({ stats }: { stats: DashboardStats }) {
         title="Available funds"
         value={format(funds.available)}
         parts={[
+          ...(funds.opening > 0
+            ? [{ label: "Opening balance", value: format(funds.opening) }]
+            : []),
           { label: "Donated", value: format(funds.donated) },
           { label: "Spent", value: format(funds.spent) },
           { label: "Sent", value: format(funds.sent) },

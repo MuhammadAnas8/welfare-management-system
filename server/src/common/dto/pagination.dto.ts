@@ -17,12 +17,4 @@ export class PaginationDto {
   @Max(100)
   @IsOptional()
   limit?: number = 10;
-
-  get offset(): number {
-    return ((this.page || 1) - 1) * (this.limit || 10);
-  }
-
-  get to(): number {
-    return this.offset + (this.limit || 10) - 1;
-  }
 }

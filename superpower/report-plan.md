@@ -1,7 +1,12 @@
 # Reports page plan
 
-Status: **waiting for your answers** to the 3 questions at the end. Each has a default, so
-"ok do it" is enough.
+Status: **built**. Still to do: apply the migration, and try Share on a real iPhone and Android phone.
+
+Different from the plan:
+
+- The Urdu font is Noto Naskh Arabic **2.012**. react-pdf misplaces the dots of newer versions.
+- The PDF styles never use `lineHeight`. react-pdf applies it again on every page, and long reports failed.
+- 500 records took 6 to 9 seconds in tests, not 3.
 
 Choices I made:
 

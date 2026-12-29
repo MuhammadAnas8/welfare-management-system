@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
@@ -14,11 +15,13 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { useAllBranches } from "@/features/branches/branches.queries";
 import { useDashboardStats } from "@/features/dashboard/dashboard.queries";
 import { usePermissions } from "@/hooks/use-permissions";
+import { HEAD_OFFICE } from "@/lib/constants/organization";
+import { createId } from "@/lib/create-id";
 import { formatCurrency } from "@/lib/format";
 import type { Transfer } from "@/types/api/transfers.types";
 
 import { useAssignTransfer, useSendTransfer } from "../transfers.queries";
-import { HEAD_OFFICE, sendTransferSchema } from "../transfers.schemas";
+import { sendTransferSchema } from "../transfers.schemas";
 import { formatTransferAmount, getReceiverName } from "../transfers.utils";
 
 type SendInput = z.input<typeof sendTransferSchema>;
@@ -40,6 +43,7 @@ export function SendMoneyDialog({ request, onClose }: SendMoneyDialogProps) {
   const { data: branches = [] } = useAllBranches();
   const sendTransfer = useSendTransfer();
   const assignTransfer = useAssignTransfer();
+  const [id] = useState(createId);
 
   const holders = [
     ...(stats?.head_office
@@ -53,11 +57,13 @@ export function SendMoneyDialog({ request, onClose }: SendMoneyDialogProps) {
         ]
       : []),
     ...(stats?.branches ?? []).filter(
-      ({ id }) => !branches.some((branch) => branch.id === id && !branch.is_active)
+      ({ id }) =>
+        !branches.some((branch) => branch.id === id && !branch.is_active)
     ),
   ];
   const senders = holders.filter(
-    ({ id }) => (isHeadOffice || canManageBranch(id)) && id !== request?.to_branch_id
+    ({ id }) =>
+      (isHeadOffice || canManageBranch(id)) && id !== request?.to_branch_id
   );
 
   const { control, handleSubmit } = useForm<SendInput, unknown, SendOutput>({
@@ -82,6 +88,7 @@ export function SendMoneyDialog({ request, onClose }: SendMoneyDialogProps) {
     } else {
       sendTransfer.mutate(
         {
+          id,
           from_branch_id: toBranchId(from),
           to_branch_id: toBranchId(to),
           amount,
@@ -99,16 +106,12 @@ export function SendMoneyDialog({ request, onClose }: SendMoneyDialogProps) {
         request
           ? `${getReceiverName(request)} asked for ${formatTransferAmount(request)}. Choose who sends it.`
           : isHeadOffice
-            ? "The receiver confirms the amount that arrives."
+            ? "An admin of the receiving branch confirms the amount that arrives."
             : "Head Office confirms the amount that arrives in PKR."
       }
       onClose={onClose}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="grid gap-4"
-        noValidate
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" noValidate>
         <FormSelect
           control={control}
           name="from"
@@ -125,7 +128,10 @@ export function SendMoneyDialog({ request, onClose }: SendMoneyDialogProps) {
             control={control}
             name="to"
             label="To"
-            options={holders.map(({ id, name }) => ({ value: id, label: name }))}
+            options={holders.map(({ id, name }) => ({
+              value: id,
+              label: name,
+            }))}
             required
           />
         )}

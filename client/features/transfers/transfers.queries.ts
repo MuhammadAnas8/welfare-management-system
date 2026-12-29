@@ -9,6 +9,7 @@ import { QUERY_KEYS } from "@/lib/react-query/query-keys";
 import { transfersService } from "@/services/transfers.service";
 import type {
   AssignTransferInput,
+  CorrectTransferInput,
   TransferListParams,
 } from "@/types/api/transfers.types";
 
@@ -61,6 +62,23 @@ export function useReceiveTransfer() {
     mutationFn: ({ id, amount }: { id: string; amount: number }) =>
       transfersService.receive(id, amount),
     meta: { successMessage: "Money received" },
+    onSuccess: useInvalidateTransfers(),
+  });
+}
+
+export function useCorrectTransfer() {
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CorrectTransferInput }) =>
+      transfersService.correct(id, input),
+    meta: { successMessage: "Transfer corrected" },
+    onSuccess: useInvalidateTransfers(),
+  });
+}
+
+export function useUndoReceiveTransfer() {
+  return useMutation({
+    mutationFn: transfersService.undoReceive,
+    meta: { successMessage: "The money is marked as on the way again" },
     onSuccess: useInvalidateTransfers(),
   });
 }

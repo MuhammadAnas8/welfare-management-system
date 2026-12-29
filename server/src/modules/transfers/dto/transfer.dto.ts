@@ -7,10 +7,11 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
+import { ClientIdDto } from '../../../common/dto/client-id.dto.js';
 
 const MIN_AMOUNT = 0.001;
 
-export class SendTransferDto {
+export class SendTransferDto extends ClientIdDto {
   @ApiPropertyOptional({ description: 'Leave out to send from Head Office' })
   @IsOptional()
   @IsUUID()
@@ -32,7 +33,7 @@ export class SendTransferDto {
   notes?: string;
 }
 
-export class RequestTransferDto {
+export class RequestTransferDto extends ClientIdDto {
   @ApiProperty({ description: 'The branch that needs the money' })
   @IsUUID()
   branch_id!: string;
@@ -68,6 +69,28 @@ export class ReceiveTransferDto {
   @IsNumber()
   @Min(MIN_AMOUNT)
   received_amount!: number;
+}
+
+/** Send only what was wrong */
+export class CorrectTransferDto {
+  @ApiPropertyOptional({
+    example: 1000,
+    description:
+      'What was sent. Only the sender or Head Office can correct it.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(MIN_AMOUNT)
+  amount?: number;
+
+  @ApiPropertyOptional({
+    example: 75500,
+    description: 'What arrived. Only the receiver can correct it.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(MIN_AMOUNT)
+  received_amount?: number;
 }
 
 export class RejectTransferDto {

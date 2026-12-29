@@ -28,7 +28,9 @@ export const API_ENDPOINTS = {
     list: "/transfers",
     request: "/transfers/requests",
     assign: (id: string) => `/transfers/${id}/assign`,
+    correct: (id: string) => `/transfers/${id}`,
     receive: (id: string) => `/transfers/${id}/receive`,
+    undoReceive: (id: string) => `/transfers/${id}/undo-receive`,
     reject: (id: string) => `/transfers/${id}/reject`,
   },
 
@@ -41,6 +43,14 @@ export const API_ENDPOINTS = {
     reject: (id: string) => `/expenses/${id}/reject`,
     void: (id: string) => `/expenses/${id}/void`,
   },
+
+  funds: {
+    setup: "/funds",
+    openingBalance: "/funds/opening-balance",
+    rate: (currency: string) => `/funds/rates/${currency}`,
+  },
+
+  auditLogs: "/audit-logs",
 
   dashboard: "/dashboard",
 

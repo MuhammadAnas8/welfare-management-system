@@ -13,6 +13,7 @@ Font.register({
     { src: "/fonts/Manrope-Bold.ttf", fontWeight: 700 },
   ],
 });
+// Version 2.012 on purpose: react-pdf misplaces the dots of newer versions
 Font.register({
   family: FONTS.urdu,
   src: "/fonts/NotoNaskhArabic-Regular.ttf",

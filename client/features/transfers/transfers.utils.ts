@@ -1,6 +1,12 @@
 import type { Status } from "@/components/shared/status-badge";
+import type { usePermissions } from "@/hooks/use-permissions";
+import { isEditWindowOver } from "@/lib/dates";
 import { formatCurrency } from "@/lib/format";
-import type { Transfer, TransferStatus } from "@/types/api/transfers.types";
+import type {
+  Transfer,
+  TransferFilterStatus,
+  TransferStatus,
+} from "@/types/api/transfers.types";
 
 export const TRANSFER_STATUS_LABELS: Record<TransferStatus & Status, string> = {
   requested: "Requested",
@@ -8,6 +14,39 @@ export const TRANSFER_STATUS_LABELS: Record<TransferStatus & Status, string> = {
   received: "Received",
   rejected: "Rejected",
 };
+
+export const TRANSFER_FILTER_LABELS: Record<TransferFilterStatus, string> = {
+  to_confirm: "To confirm by you",
+  ...TRANSFER_STATUS_LABELS,
+};
+
+type Permissions = Pick<
+  ReturnType<typeof usePermissions>,
+  "isHeadOffice" | "canManageBranch" | "canConfirmMoney"
+>;
+
+/** What the user can do with a transfer now. Mirrors the server's rules. */
+export function getTransferActions(
+  { status, from_branch_id, to_branch_id, received_at }: Transfer,
+  { isHeadOffice, canManageBranch, canConfirmMoney }: Permissions
+) {
+  const isReceiver = canConfirmMoney(to_branch_id);
+  const isReceived = status === "received";
+  const isLocked = received_at !== null && isEditWindowOver(received_at);
+
+  return {
+    canAssign: status === "requested" && isHeadOffice,
+    canReceive: status === "pending" && isReceiver,
+    canReject:
+      (status === "requested" && canManageBranch(to_branch_id)) ||
+      (status === "pending" && isHeadOffice),
+    canCorrectSent:
+      (status === "pending" || isReceived) &&
+      canManageBranch(from_branch_id) &&
+      !isLocked,
+    canCorrectReceived: isReceived && isReceiver && !isLocked,
+  };
+}
 
 export function getSenderName(transfer: Transfer) {
   // Without an amount, nobody has been picked to send it
@@ -29,7 +68,10 @@ export function getTransferTitle(transfer: Transfer) {
 export function formatTransferAmount(transfer: Transfer) {
   return transfer.amount_original !== null && transfer.currency_original
     ? formatCurrency(transfer.amount_original, transfer.currency_original)
-    : formatCurrency(transfer.requested_amount ?? 0, transfer.currency_received);
+    : formatCurrency(
+        transfer.requested_amount ?? 0,
+        transfer.currency_received
+      );
 }
 
 /**

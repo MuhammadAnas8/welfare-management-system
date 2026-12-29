@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { searchIn } from '../../common/lib/search.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { AssignUserRoleDto } from './dto/assign-role.dto.js';
@@ -111,13 +112,8 @@ export class UsersService {
         .is('user_branch_roles', null);
     }
 
-    // The value is quoted, so only these characters could change the filter
-    const search = filter.search?.replace(/["\\%*]/g, '').trim();
-    if (search) {
-      query = query.or(
-        `full_name.ilike."%${search}%",email.ilike."%${search}%"`,
-      );
-    }
+    const search = searchIn(['full_name', 'email'], filter.search);
+    if (search) query = query.or(search);
 
     const result = await this.supabase.paginate<any>(
       query.order('created_at', { ascending: false }).order('id'),

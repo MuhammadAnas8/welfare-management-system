@@ -1,8 +1,5 @@
 import { z } from "zod";
 
-/** Select value for Head Office, which the API knows as "no branch" */
-export const HEAD_OFFICE = "head-office";
-
 const amount = z
   .number("Enter an amount")
   .positive("The amount must be more than zero");
@@ -26,3 +23,8 @@ export const requestTransferSchema = z.object({
 });
 
 export const receiveTransferSchema = z.object({ amount });
+
+export const correctTransferSchema = z.object({
+  amount,
+  received_amount: amount.optional(),
+});

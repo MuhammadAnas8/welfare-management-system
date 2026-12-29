@@ -3,6 +3,8 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
+import { checkRecordDate } from '../../common/lib/record-date.js';
+import { searchIn } from '../../common/lib/search.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { AuditService } from '../../common/audit/audit.service.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
@@ -19,18 +21,22 @@ import {
 } from './enums/expense.enum.js';
 import { Expense } from './interfaces/expense.interface.js';
 import { BranchRole } from '../users/enums/roles.enum.js';
-import { ExpenseFilterDto } from './dto/expense-filter.dto.js';
+import { ExpenseFilterDto, VOIDED } from './dto/expense-filter.dto.js';
 import { ExpenseResponseDto } from './dto/expense-response.dto.js';
 
 const WITH_NAMES = `
   *,
   branch:branches (name),
   creator:users!expenses_created_by_fkey (full_name),
-  approver:users!expenses_approved_by_fkey (full_name)
+  approver:users!expenses_approved_by_fkey (full_name),
+  voider:users!expenses_voided_by_fkey (full_name)
 `;
 
 const UNIQUE_VIOLATION = '23505';
 const MAX_NUMBER_ATTEMPTS = 5;
+
+/** For correcting an approved expense. The database has the same rule. */
+const EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class ExpensesService {
@@ -65,6 +71,7 @@ export class ExpensesService {
       is_voided: e.is_voided,
       void_reason: e.void_reason,
       voided_at: e.voided_at,
+      voided_by_name: e.voider?.full_name,
       created_at: e.created_at,
       updated_at: e.updated_at,
     };
@@ -80,8 +87,12 @@ export class ExpensesService {
   /**
    * Numbers come from counting rows, so two expenses saved at the same moment
    * can get the same one. The database refuses the second, which tries the next.
+   * `isRepeat`: the form was sent twice, and this is what the first one saved.
    */
-  private async insertWithNumber(values: object): Promise<any> {
+  private async insertWithNumber(
+    form: CreateExpenseDto & { created_by: string },
+    progress: object,
+  ): Promise<{ data: any; isRepeat: boolean }> {
     const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     let sequence = 0;
 
@@ -94,17 +105,29 @@ export class ExpensesService {
       const result = await this.supabase.service
         .from('expenses')
         .insert({
-          ...values,
+          ...form,
+          ...progress,
           expense_number: `EXP-${datePart}-${sequence.toString().padStart(4, '0')}`,
         })
         .select(WITH_NAMES)
         .single();
 
+      const saved = await this.supabase.findSaved(
+        'expenses',
+        result.error,
+        { ...form },
+        WITH_NAMES,
+      );
+      if (saved) return { data: saved, isRepeat: true };
+
       if (
         result.error?.code !== UNIQUE_VIOLATION ||
         attempt === MAX_NUMBER_ATTEMPTS
       ) {
-        return this.supabase.single<any>(result);
+        return {
+          data: await this.supabase.single<any>(result),
+          isRepeat: false,
+        };
       }
     }
   }
@@ -152,6 +175,29 @@ export class ExpensesService {
     if (expense.status !== expected) throw new BadRequestException(message);
   }
 
+  /** Anyone who records can edit a draft. After approval, only who can approve it. */
+  private checkCanEdit(expense: Expense, currentUser: User) {
+    this.checkNotVoided(expense);
+    if (expense.status === ExpenseStatus.DRAFT) return;
+
+    if (expense.status !== ExpenseStatus.APPROVED) {
+      throw new BadRequestException(
+        'Only expenses that need approval or were approved can be edited',
+      );
+    }
+    this.permissionService.checkHolderAccess(
+      currentUser,
+      expense.fund_source === FundSource.LOCAL ? expense.branch_id : null,
+      [BranchRole.ADMIN],
+    );
+    const approvedAt = new Date(expense.approved_at ?? expense.created_at);
+    if (Date.now() > approvedAt.getTime() + EDIT_WINDOW_MS) {
+      throw new BadRequestException(
+        'This expense was approved more than 7 days ago. Void it and record it again.',
+      );
+    }
+  }
+
   private checkNotVoided(expense: Expense) {
     if (expense.is_voided) {
       throw new BadRequestException('This expense has been voided');
@@ -171,17 +217,7 @@ export class ExpensesService {
         "Describe the expense when the category is 'Other'",
       );
     }
-
-    // It can already be tomorrow for the user, but nowhere is more than UTC+14
-    const latestDate = new Date(Date.now() + 14 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10);
-    if (
-      details.expense_date &&
-      details.expense_date.slice(0, 10) > latestDate
-    ) {
-      throw new BadRequestException('The date cannot be in the future');
-    }
+    checkRecordDate(details.expense_date);
   }
 
   /** Saving takes an expense as far as the user is allowed to take it */
@@ -229,11 +265,11 @@ export class ExpensesService {
         : { status };
 
     // The database checks the balance of an approved expense as it saves
-    const data = await this.insertWithNumber({
-      ...dto,
-      ...progress,
-      created_by: currentUser.id,
-    });
+    const { data, isRepeat } = await this.insertWithNumber(
+      { ...dto, created_by: currentUser.id },
+      progress,
+    );
+    if (isRepeat) return this.mapExpense(data);
 
     await this.auditService.log(
       currentUser,
@@ -262,9 +298,20 @@ export class ExpensesService {
     let query = this.supabase.service
       .from('expenses')
       .select(WITH_NAMES, { count: 'exact' })
-      .eq('is_voided', false);
+      .eq('is_voided', filter.status === VOIDED);
 
-    if (filter.status) query = query.eq('status', filter.status);
+    if (filter.status && filter.status !== VOIDED) {
+      query = query.eq('status', filter.status);
+    }
+    if (filter.category) query = query.eq('category', filter.category);
+    if (filter.from) query = query.gte('expense_date', filter.from);
+    if (filter.to) query = query.lte('expense_date', filter.to);
+
+    const search = searchIn(
+      ['title', 'description', 'expense_number'],
+      filter.search,
+    );
+    if (search) query = query.or(search);
 
     query = this.permissionService.applyVisibilityFilter(
       query,
@@ -273,7 +320,9 @@ export class ExpensesService {
     );
 
     const result = await this.supabase.paginate<any>(
-      query.order('created_at', { ascending: false }),
+      query
+        .order('expense_date', { ascending: false })
+        .order('created_at', { ascending: false }),
       filter,
     );
 
@@ -317,11 +366,7 @@ export class ExpensesService {
       await this.branchesService.checkActive(dto.branch_id);
     }
 
-    this.checkStatus(
-      expense,
-      ExpenseStatus.DRAFT,
-      'Only expenses that still need approval can be edited. Void and recreate instead.',
-    );
+    this.checkCanEdit(expense, currentUser);
     this.checkDetails({
       category: dto.category ?? expense.category,
       description:

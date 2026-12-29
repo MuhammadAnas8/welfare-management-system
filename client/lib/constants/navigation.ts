@@ -1,6 +1,7 @@
 import {
   ArrowLeftRight,
   Building2,
+  Coins,
   FileBarChart,
   HandCoins,
   LayoutDashboard,
@@ -66,6 +67,12 @@ export const NAV_GROUPS: NavGroup[] = [
         url: "/users",
         icon: Users,
         permission: "can_manage_users",
+      },
+      {
+        title: "Balances & Rates",
+        url: "/funds",
+        icon: Coins,
+        permission: "can_manage_branches",
       },
     ],
   },

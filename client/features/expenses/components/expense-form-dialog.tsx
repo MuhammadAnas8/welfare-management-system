@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -13,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { useDashboardStats } from "@/features/dashboard/dashboard.queries";
 import { usePermissions } from "@/hooks/use-permissions";
+import { createId } from "@/lib/create-id";
+import { getToday } from "@/lib/dates";
 import { formatCurrency } from "@/lib/format";
 import type { Branch } from "@/types/api/branches.types";
 import type { Expense } from "@/types/api/expenses.types";
@@ -20,7 +23,6 @@ import type { Expense } from "@/types/api/expenses.types";
 import { useCreateExpense, useUpdateExpense } from "../expenses.queries";
 import {
   expenseSchema,
-  getToday,
   type ExpenseFormInput,
   type ExpenseFormValues,
 } from "../expenses.schemas";
@@ -52,6 +54,7 @@ export function ExpenseFormDialog({
   const createExpense = useCreateExpense();
   const updateExpense = useUpdateExpense();
   const { data: stats } = useDashboardStats();
+  const [id] = useState(createId);
   const { isHeadOffice, canManageBranch } = usePermissions();
 
   const defaultBranch =
@@ -82,6 +85,7 @@ export function ExpenseFormDialog({
     name: ["branch_id", "fund_source", "category"],
   });
   const isHoMoney = fundSource === "ho";
+  const isApproved = expense?.status === "approved";
 
   // The money's owner decides the currency, so there is nothing to choose
   const funds = stats?.branches.find(({ id }) => id === branchId);
@@ -89,7 +93,9 @@ export function ExpenseFormDialog({
     ? "PKR"
     : (branches.find(({ id }) => id === branchId)?.currency_code ??
       funds?.currency);
-  const available = isHoMoney ? stats?.head_office?.available : funds?.available;
+  const available = isHoMoney
+    ? stats?.head_office?.available
+    : funds?.available;
 
   function getSubmitLabel() {
     if (expense) return "Save changes";
@@ -104,7 +110,7 @@ export function ExpenseFormDialog({
     if (expense) {
       updateExpense.mutate({ id: expense.id, input }, { onSuccess: onClose });
     } else {
-      createExpense.mutate({ ...input, branch_id }, { onSuccess: onClose });
+      createExpense.mutate({ ...input, id, branch_id }, { onSuccess: onClose });
     }
   }
 
@@ -114,15 +120,11 @@ export function ExpenseFormDialog({
       description={
         expense
           ? `Recorded for ${expense.branch_name}. The branch can't be changed.`
-          : "Once approved it can't be edited, only voided."
+          : "It can be edited until 7 days after approval."
       }
       onClose={onClose}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="grid gap-4"
-        noValidate
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" noValidate>
         {!expense && (
           <FormSelect
             control={control}
@@ -141,11 +143,14 @@ export function ExpenseFormDialog({
           name="fund_source"
           label="Paid from"
           description={
-            isHoMoney
-              ? "Head Office pays this bill itself. If the branch needs money to spend, ask for funds in Transfers instead."
-              : undefined
+            isApproved
+              ? "Can't be changed after approval."
+              : isHoMoney
+                ? "Head Office pays this bill itself. If the branch needs money to spend, ask for funds in Transfers instead."
+                : undefined
           }
           options={toOptions(FUND_SOURCE_LABELS)}
+          disabled={isApproved}
           required
         />
         <FormInput

@@ -1,4 +1,5 @@
 import { estimatePkr } from "@/features/dashboard/dashboard.utils";
+import { formatCurrency } from "@/lib/format";
 import type {
   Report,
   ReportCategory,
@@ -67,25 +68,16 @@ export function getBalanceCards(
       ? getChange(current, previous, previousLabel)
       : undefined;
 
-  const toCard = (
-    title: string,
-    totals: ReportTotals,
-    isHeadOffice = false
-  ): BalanceCard => ({
+  const toCard = (title: string, totals: ReportTotals): BalanceCard => ({
     title,
     totals,
     rows: [
       { label: "Opening balance", amount: totals.opening },
-      // Donations always go to a branch
-      ...(isHeadOffice
-        ? []
-        : [
-            {
-              label: "Donated",
-              amount: totals.donated,
-              hint: compare(totals.donated, totals.previous_donated),
-            },
-          ]),
+      {
+        label: "Donated",
+        amount: totals.donated,
+        hint: compare(totals.donated, totals.previous_donated),
+      },
       { label: "Received", amount: totals.received },
       {
         label: "Spent",
@@ -100,9 +92,7 @@ export function getBalanceCards(
   const branchTitle = report.branches.length === 1 ? "Balance" : "In branches";
 
   return [
-    ...(report.head_office
-      ? [toCard("Head Office", report.head_office, true)]
-      : []),
+    ...(report.head_office ? [toCard("Head Office", report.head_office)] : []),
     ...report.currencies.map((totals) =>
       toCard(
         report.currencies.length > 1
@@ -125,8 +115,11 @@ export function getEstimate({ head_office, currencies }: Report) {
       head_office.closing +
       head_office.on_the_way +
       estimatePkr(currencies, (funds) => funds.closing + funds.on_the_way),
-    rates: foreign.flatMap(({ currency, rate }) =>
-      rate === null ? [] : [{ currency, rate }]
+    /** Such as "1 AED = Rs 76 (reference)" */
+    rates: foreign.flatMap(({ currency, rate, is_reference_rate }) =>
+      rate === null
+        ? []
+        : `1 ${currency} = ${formatCurrency(rate)}${is_reference_rate ? " (reference)" : ""}`
     ),
     /** Currencies with money that the total leaves out */
     unrated: foreign

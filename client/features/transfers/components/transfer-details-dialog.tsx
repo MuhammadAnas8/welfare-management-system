@@ -12,6 +12,8 @@ import type { Transfer } from "@/types/api/transfers.types";
 import {
   formatRate,
   formatTransferAmount,
+  getReceiverName,
+  getTransferActions,
   getTransferTitle,
   TRANSFER_STATUS_LABELS,
 } from "../transfers.utils";
@@ -20,6 +22,7 @@ interface TransferDetailsDialogProps {
   transfer: Transfer;
   onAssign: () => void;
   onReceive: () => void;
+  onCorrect: () => void;
   onReject: () => void;
   onClose: () => void;
 }
@@ -28,28 +31,34 @@ export function TransferDetailsDialog({
   transfer,
   onAssign,
   onReceive,
+  onCorrect,
   onReject,
   onClose,
 }: TransferDetailsDialogProps) {
-  const { isHeadOffice, canManageBranch } = usePermissions();
-  const { status, to_branch_id: receiverId } = transfer;
-
-  const managesReceiver = receiverId
-    ? canManageBranch(receiverId)
-    : isHeadOffice;
-  const canAssign = status === "requested" && isHeadOffice;
-  const canReceive = status === "pending" && managesReceiver;
-  const canReject =
-    (status === "requested" && managesReceiver) ||
-    (status === "pending" && isHeadOffice);
+  const permissions = usePermissions();
+  const { status } = transfer;
+  const {
+    canAssign,
+    canReceive,
+    canReject,
+    canCorrectSent,
+    canCorrectReceived,
+  } = getTransferActions(transfer, permissions);
+  const canCorrect = canCorrectSent || canCorrectReceived;
 
   const sent =
     transfer.amount_original !== null && transfer.currency_original
-      ? { amount: transfer.amount_original, currency: transfer.currency_original }
+      ? {
+          amount: transfer.amount_original,
+          currency: transfer.currency_original,
+        }
       : null;
   const received =
     transfer.received_amount !== null
-      ? { amount: transfer.received_amount, currency: transfer.currency_received }
+      ? {
+          amount: transfer.received_amount,
+          currency: transfer.currency_received,
+        }
       : null;
   const rate = sent && received ? formatRate(sent, received) : null;
 
@@ -71,7 +80,10 @@ export function TransferDetailsDialog({
     });
   }
   if (sent) {
-    items.push({ label: "Sent", value: formatCurrency(sent.amount, sent.currency) });
+    items.push({
+      label: "Sent",
+      value: formatCurrency(sent.amount, sent.currency),
+    });
   }
   if (received) {
     items.push({
@@ -103,15 +115,32 @@ export function TransferDetailsDialog({
     >
       <DetailList items={items} />
 
-      {(canAssign || canReceive || canReject) && (
+      {status === "pending" && !canReceive && (
+        <p className="rounded-lg bg-muted p-3 text-sm">
+          Waiting for{" "}
+          {transfer.to_branch_id
+            ? `an admin of ${getReceiverName(transfer)}`
+            : "Head Office"}{" "}
+          to confirm the money.
+        </p>
+      )}
+
+      {(canAssign || canReceive || canReject || canCorrect) && (
         <DialogFooter>
           {canReject && (
             <Button variant="destructive" onClick={onReject}>
-              {status === "requested" && !isHeadOffice ? "Cancel request" : "Reject"}
+              {status === "requested" && !permissions.isHeadOffice
+                ? "Cancel request"
+                : "Reject"}
+            </Button>
+          )}
+          {canCorrect && (
+            <Button variant="outline" onClick={onCorrect}>
+              Correct
             </Button>
           )}
           {canAssign && <Button onClick={onAssign}>Choose sender</Button>}
-          {canReceive && <Button onClick={onReceive}>Confirm received</Button>}
+          {canReceive && <Button onClick={onReceive}>Confirm</Button>}
         </DialogFooter>
       )}
     </FormDialog>

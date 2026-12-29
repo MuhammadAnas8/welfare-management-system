@@ -1,8 +1,12 @@
-import type { Donation } from "@/types/api/donations.types";
+import { isEditWindowOver } from "@/lib/dates";
+import type { Donation, PaymentMethod } from "@/types/api/donations.types";
 
-const EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cash: "Cash",
+  bank: "Bank transfer",
+  wallet: "JazzCash or Easypaisa",
+};
 
-/** Mirrors the server's rule: a donation can be edited for 7 days. */
 export function isDonationLocked(donation: Pick<Donation, "created_at">) {
-  return Date.now() > new Date(donation.created_at).getTime() + EDIT_WINDOW_MS;
+  return isEditWindowOver(donation.created_at);
 }

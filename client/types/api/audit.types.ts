@@ -7,7 +7,8 @@ export type AuditSubject =
   | "expenses"
   | "transfers"
   | "branches"
-  | "users";
+  | "users"
+  | "funds";
 
 /** Entries can't be changed or deleted */
 export interface AuditLog {

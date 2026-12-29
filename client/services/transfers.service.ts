@@ -2,6 +2,7 @@ import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { http } from "@/lib/api/http";
 import type {
   AssignTransferInput,
+  CorrectTransferInput,
   RequestTransferInput,
   SendTransferInput,
   Transfer,
@@ -32,6 +33,14 @@ export const transfersService = {
     http.post<TransferRecord>(urls.receive(id), {
       received_amount: receivedAmount,
     }),
+
+  /** For typing mistakes, until 7 days after the money was received */
+  correct: (id: string, input: CorrectTransferInput) =>
+    http.patch<TransferRecord>(urls.correct(id), input),
+
+  /** For money that was confirmed but never came. It is on the way again. */
+  undoReceive: (id: string) =>
+    http.post<TransferRecord>(urls.undoReceive(id)),
 
   /** Refuses a request, or returns money that never arrived to its sender */
   reject: (id: string, reason: string) =>

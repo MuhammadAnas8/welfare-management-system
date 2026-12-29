@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 
@@ -10,6 +11,10 @@ import { FormSelect } from "@/components/forms/form-select";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { usePermissions } from "@/hooks/use-permissions";
+import { HEAD_OFFICE } from "@/lib/constants/organization";
+import { createId } from "@/lib/create-id";
+import { getToday } from "@/lib/dates";
 import type { Branch } from "@/types/api/branches.types";
 import type { Donation } from "@/types/api/donations.types";
 
@@ -19,13 +24,14 @@ import {
   type DonationFormInput,
   type DonationFormValues,
 } from "../donations.schemas";
+import { PAYMENT_METHOD_LABELS } from "../donations.utils";
 
 interface DonationFormDialogProps {
   /** Leave out to record a new donation */
   donation?: Donation;
   /** Branches the user can record donations in */
   branches: Branch[];
-  /** Preselected branch for a new donation */
+  /** Preselected branch, or HEAD_OFFICE, for a new donation */
   defaultBranchId?: string;
   onClose: () => void;
 }
@@ -38,10 +44,22 @@ export function DonationFormDialog({
 }: DonationFormDialogProps) {
   const createDonation = useCreateDonation();
   const updateDonation = useUpdateDonation();
+  const { isHeadOffice } = usePermissions();
+  const [id] = useState(createId);
 
-  const defaultBranch =
-    branches.find((branch) => branch.id === defaultBranchId) ??
-    (branches.length === 1 ? branches[0] : undefined);
+  const holders = [
+    ...(isHeadOffice
+      ? [{ value: HEAD_OFFICE, label: "Head Office", currency: "PKR" }]
+      : []),
+    ...branches.map(({ id, name, currency_code }) => ({
+      value: id,
+      label: name,
+      currency: currency_code,
+    })),
+  ];
+  const defaultHolder =
+    holders.find(({ value }) => value === defaultBranchId) ??
+    (holders.length === 1 ? holders[0] : undefined);
 
   const { control, handleSubmit } = useForm<
     DonationFormInput,
@@ -50,10 +68,17 @@ export function DonationFormDialog({
   >({
     resolver: zodResolver(donationSchema),
     defaultValues: {
-      branch_id: donation?.branch_id ?? defaultBranch?.id ?? "",
+      branch_id: donation
+        ? (donation.branch_id ?? HEAD_OFFICE)
+        : (defaultHolder?.value ?? ""),
       donor_name: donation?.donor_name ?? "",
       donor_phone: donation?.donor_phone ?? "",
       amount: donation?.amount,
+      // Older donations don't have it, and shouldn't get a guess
+      payment_method: donation
+        ? (donation.payment_method ?? undefined)
+        : "cash",
+      donation_date: donation?.donation_date ?? getToday(),
     },
   });
 
@@ -61,7 +86,7 @@ export function DonationFormDialog({
   const branchId = useWatch({ control, name: "branch_id" });
   const currency =
     donation?.currency ??
-    branches.find((branch) => branch.id === branchId)?.currency_code;
+    holders.find(({ value }) => value === branchId)?.currency;
 
   function onSubmit({ branch_id, donor_phone, ...values }: DonationFormValues) {
     if (donation) {
@@ -74,7 +99,12 @@ export function DonationFormDialog({
       );
     } else {
       createDonation.mutate(
-        { ...values, branch_id, donor_phone: donor_phone || undefined },
+        {
+          ...values,
+          id,
+          branch_id: branch_id === HEAD_OFFICE ? undefined : branch_id,
+          donor_phone: donor_phone || undefined,
+        },
         { onSuccess: onClose }
       );
     }
@@ -90,20 +120,16 @@ export function DonationFormDialog({
       }
       onClose={onClose}
     >
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="grid gap-4"
-        noValidate
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" noValidate>
         {!donation && (
           <FormSelect
             control={control}
             name="branch_id"
-            label="Branch"
+            label={isHeadOffice ? "Given to" : "Branch"}
             placeholder="Select a branch"
-            options={branches.map(({ id, name, currency_code }) => ({
-              value: id,
-              label: `${name} (${currency_code})`,
+            options={holders.map(({ value, label, currency }) => ({
+              value,
+              label: `${label} (${currency})`,
             }))}
             required
           />
@@ -128,6 +154,24 @@ export function DonationFormDialog({
           name="amount"
           label="Amount"
           currency={currency}
+          required
+        />
+        <FormSelect
+          control={control}
+          name="payment_method"
+          label="Paid by"
+          placeholder="Choose how it was paid"
+          options={Object.entries(PAYMENT_METHOD_LABELS).map(
+            ([value, label]) => ({ value, label })
+          )}
+          required
+        />
+        <FormInput
+          control={control}
+          name="donation_date"
+          label="Donation date"
+          type="date"
+          max={getToday()}
           required
         />
         <DialogFooter>

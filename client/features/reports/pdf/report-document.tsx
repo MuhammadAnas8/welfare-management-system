@@ -113,18 +113,13 @@ function Estimate({ report }: { report: Report }) {
       </Text>
       {rates.length > 0 && (
         <Text style={styles.small}>
-          Uses the last transfer before the period ended:{" "}
-          {rates
-            .map(
-              ({ currency, rate }) => `1 ${currency} = ${formatCurrency(rate)}`
-            )
-            .join(", ")}
+          Rates: {rates.join(", ")}. From the last transfer before the period
+          ended, or a reference rate if there was none.
         </Text>
       )}
       {unrated.length > 0 && (
         <Text style={styles.small}>
-          Leaves out {unrated.join(", ")}, which had no transfer to take a rate
-          from.
+          Leaves out {unrated.join(", ")}, which has no rate.
         </Text>
       )}
     </View>

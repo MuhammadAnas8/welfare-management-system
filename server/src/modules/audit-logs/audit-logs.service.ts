@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
+import { searchIn } from '../../common/lib/search.js';
 import { FundSource } from '../expenses/enums/expense.enum.js';
 import { AuditLogFilterDto, AuditSubject } from './dto/audit-log-filter.dto.js';
 import { AuditLogResponseDto } from './dto/audit-log-response.dto.js';
@@ -11,7 +12,11 @@ const TABLES: Record<AuditSubject, string[]> = {
   [AuditSubject.TRANSFERS]: ['donation_transfers'],
   [AuditSubject.BRANCHES]: ['branches'],
   [AuditSubject.USERS]: ['users', 'user_branch_roles'],
+  [AuditSubject.FUNDS]: ['opening_balances', 'reference_rates'],
 };
+
+/** Without a branch, these belong to Head Office */
+const HELD_BY_HEAD_OFFICE = ['donations', 'opening_balances'];
 
 const HEAD_OFFICE_CURRENCY = 'PKR';
 
@@ -48,8 +53,7 @@ export class AuditLogsService {
   constructor(private readonly supabase: SupabaseService) {}
 
   async findAll(filter: AuditLogFilterDto) {
-    // The value is quoted, so only these characters could change the filter
-    const search = filter.search?.replace(/["\\%*]/g, '').trim();
+    const search = searchIn(['full_name', 'email'], filter.search);
 
     let query = this.supabase.service.from('audit_logs').select(
       // Without !inner, entries by other people would stay, but without a name
@@ -65,10 +69,7 @@ export class AuditLogsService {
       query = query.or(this.involvesBranch(filter.branch_id));
     }
     if (search) {
-      query = query.or(
-        `full_name.ilike."%${search}%",email.ilike."%${search}%"`,
-        { referencedTable: 'actor' },
-      );
+      query = query.or(search, { referencedTable: 'actor' });
     }
     if (filter.day) {
       // Pakistan has no daylight saving time
@@ -155,6 +156,8 @@ export class AuditLogsService {
     const getBranch = (id?: string | null) =>
       id ? names.branches.get(id) : undefined;
     const isTransfer = row.entity_type === 'donation_transfers';
+    const isHeadOfficeRecord =
+      !row.branch_id && HELD_BY_HEAD_OFFICE.includes(row.entity_type);
 
     // Entries that only have new data often leave the currency out
     const getCurrency = (data: Data, own?: string): string | null => {
@@ -162,7 +165,7 @@ export class AuditLogsService {
       const branchId = isTransfer ? data.from_branch_id : row.branch_id;
       const isHeadOffice = isTransfer
         ? !branchId
-        : data.fund_source === FundSource.HO;
+        : isHeadOfficeRecord || data.fund_source === FundSource.HO;
       return isHeadOffice
         ? HEAD_OFFICE_CURRENCY
         : (getBranch(branchId)?.currency_code ?? null);
@@ -179,7 +182,9 @@ export class AuditLogsService {
       created_at: row.created_at,
       user_name: row.actor?.full_name ?? null,
       user_email: row.actor?.email ?? null,
-      branch_name: getBranch(this.getBranchId(row))?.name ?? null,
+      branch_name:
+        getBranch(this.getBranchId(row))?.name ??
+        (isHeadOfficeRecord ? 'Head Office' : null),
       from_branch_name: getBranch(record.from_branch_id)?.name ?? null,
       to_branch_name: getBranch(record.to_branch_id)?.name ?? null,
       target_name: names.users.get(this.getTargetId(row) ?? '') ?? null,

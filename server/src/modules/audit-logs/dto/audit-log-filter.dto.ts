@@ -1,15 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsEnum,
-  IsISO8601,
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsDay } from '../../../common/decorators/is-day.decorator.js';
 import { BranchFilterDto } from '../../../common/dto/branch-filter.dto.js';
-
-const DAY_MESSAGE = 'day must be a date such as 2026-12-29';
 
 export enum AuditSubject {
   DONATIONS = 'donations',
@@ -18,6 +10,8 @@ export enum AuditSubject {
   BRANCHES = 'branches',
   /** Accounts, and who is in which branch */
   USERS = 'users',
+  /** Opening balances and reference rates */
+  FUNDS = 'funds',
 }
 
 export class AuditLogFilterDto extends BranchFilterDto {
@@ -39,8 +33,6 @@ export class AuditLogFilterDto extends BranchFilterDto {
     description: 'One day, in Pakistan time',
   })
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: DAY_MESSAGE })
-  // Strict also refuses days that don't exist, such as 31 February
-  @IsISO8601({ strict: true }, { message: DAY_MESSAGE })
+  @IsDay()
   day?: string;
 }

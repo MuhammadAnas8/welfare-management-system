@@ -18,7 +18,7 @@ import { Roles } from '../../common/decorators/roles.decorator.js';
 import { BranchRole, GlobalRole } from '../users/enums/roles.enum.js';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { User } from '../users/interfaces/user.interface.js';
-import { BranchFilterDto } from '../../common/dto/branch-filter.dto.js';
+import { DonationFilterDto } from './dto/donation-filter.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Donations')
@@ -35,19 +35,19 @@ export class DonationsController {
   }
 
   @ApiOperation({ summary: 'Create a new donation' })
-  @Roles({ branch: [BranchRole.ADMIN, BranchRole.EDITOR] })
+  @Roles({
+    global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN],
+    branch: [BranchRole.ADMIN, BranchRole.EDITOR],
+  })
   @Post()
   create(@Body() dto: CreateDonationDto, @CurrentUser() currentUser: User) {
     return this.donationsService.createDonation(dto, currentUser);
   }
 
-  @ApiOperation({ summary: 'List donations with branch filtering and pagination' })
+  @ApiOperation({ summary: 'Search and list donations' })
   @Get()
-  findAll(
-    @Query() query: BranchFilterDto,
-    @CurrentUser() currentUser: User,
-  ) {
-    return this.donationsService.findAllDonations(currentUser, query, query.branch_id);
+  findAll(@Query() query: DonationFilterDto, @CurrentUser() currentUser: User) {
+    return this.donationsService.findAllDonations(currentUser, query);
   }
 
   @ApiOperation({ summary: 'Get donation by ID' })
@@ -57,8 +57,10 @@ export class DonationsController {
   }
 
   @ApiOperation({ summary: 'Update donation (Within 7 days)' })
-  @Roles({ branch: [BranchRole.ADMIN, BranchRole.EDITOR], global: [
-     GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN] })
+  @Roles({
+    branch: [BranchRole.ADMIN, BranchRole.EDITOR],
+    global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN],
+  })
   @Patch(':id')
   update(
     @Param('id') id: string,

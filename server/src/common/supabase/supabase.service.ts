@@ -1,6 +1,8 @@
-import { Injectable, InternalServerErrorException, Logger, NotFoundException, BadRequestException } from "@nestjs/common";
+import { Injectable, InternalServerErrorException, Logger, NotFoundException, BadRequestException, ConflictException } from "@nestjs/common";
 import { getSupabaseAnonClient, getSupabaseServiceRoleClient } from "../lib/supabase.js";
 import { PaginationDto } from "../dto/pagination.dto.js";
+
+const UNIQUE_VIOLATION = '23505';
 
 @Injectable()
 export class SupabaseService {
@@ -54,6 +56,35 @@ export class SupabaseService {
     }
 
     return data as T;
+  }
+
+  /**
+   * Forms send their own id for a new record. When the answer to a save is lost,
+   * saving again finds the first record here instead of adding a second one.
+   * Call it when an insert fails. null means it failed for another reason.
+   */
+  async findSaved<T>(
+    table: string,
+    error: { code?: string } | null,
+    values: { id?: string } & Record<string, unknown>,
+    select = '*',
+  ): Promise<T | null> {
+    if (error?.code !== UNIQUE_VIOLATION || !values.id) return null;
+
+    const saved = await this.query<Record<string, unknown> | null>(
+      this.service.from(table).select(select).eq('id', values.id).maybeSingle(),
+    );
+    if (!saved) return null;
+
+    const isSame = Object.entries(values).every(
+      ([key, value]) => value === undefined || saved[key] === value,
+    );
+    if (!isSame) {
+      throw new ConflictException(
+        'This was already saved. Close the form and correct it from the list.',
+      );
+    }
+    return saved as T;
   }
 
   /**

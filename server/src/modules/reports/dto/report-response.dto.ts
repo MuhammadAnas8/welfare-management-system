@@ -36,6 +36,8 @@ export class ReportCurrencyDto extends ReportTotalsDto {
       'PKR for one unit in the last transfer before the period ended. For estimates only.',
   })
   rate!: number | null;
+  @ApiProperty({ description: 'No transfer yet, so the rate was set by hand' })
+  is_reference_rate!: boolean;
 }
 
 export class ReportBranchDto extends ReportTotalsDto {

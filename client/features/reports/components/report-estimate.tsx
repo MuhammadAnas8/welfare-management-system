@@ -1,5 +1,5 @@
 import { SectionCard } from "@/components/shared/section-card";
-import { formatCurrency, formatEstimate } from "@/lib/format";
+import { formatEstimate } from "@/lib/format";
 import type { Report } from "@/types/api/reports.types";
 
 import { getEstimate } from "../reports.utils";
@@ -22,19 +22,13 @@ export function ReportEstimate({ report }: { report: Report }) {
         </p>
         {rates.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            Uses the last transfer before the period ended:{" "}
-            {rates
-              .map(
-                ({ currency, rate }) =>
-                  `1 ${currency} = ${formatCurrency(rate)}`
-              )
-              .join(", ")}
+            Rates: {rates.join(", ")}. From the last transfer before the period
+            ended, or a reference rate if there was none.
           </p>
         )}
         {unrated.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            Leaves out {unrated.join(", ")}, which had no transfer to take a
-            rate from.
+            Leaves out {unrated.join(", ")}, which has no rate.
           </p>
         )}
       </div>

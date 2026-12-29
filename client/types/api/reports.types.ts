@@ -37,10 +37,11 @@ export interface ReportTotals {
 export interface ReportCurrency extends ReportTotals {
   /**
    * PKR for one unit in the last transfer before the period ended, for
-   * estimates only. null before the first one, or when not covering the whole
-   * organisation.
+   * estimates only. null when not covering the whole organisation.
    */
   rate: number | null;
+  /** No transfer yet, so Head Office set the rate by hand */
+  is_reference_rate: boolean;
 }
 
 export interface ReportBranch extends ReportTotals {

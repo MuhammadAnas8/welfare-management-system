@@ -4,12 +4,13 @@ import { Ban, Pencil } from "lucide-react";
 
 import { FormDialog } from "@/components/forms/form-dialog";
 import { DetailList } from "@/components/shared/detail-list";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Donation } from "@/types/api/donations.types";
 
-import { isDonationLocked } from "../donations.utils";
+import { isDonationLocked, PAYMENT_METHOD_LABELS } from "../donations.utils";
 
 interface DonationDetailsDialogProps {
   donation: Donation;
@@ -27,6 +28,7 @@ export function DonationDetailsDialog({
   onClose,
 }: DonationDetailsDialogProps) {
   const isLocked = isDonationLocked(donation);
+  const { is_voided, donation_date, created_at, payment_method } = donation;
 
   return (
     <FormDialog
@@ -36,6 +38,20 @@ export function DonationDetailsDialog({
     >
       <DetailList
         items={[
+          ...(is_voided
+            ? [
+                { label: "Status", value: <StatusBadge status="voided" /> },
+                { label: "Reason", value: donation.void_reason ?? "—" },
+                { label: "Voided by", value: donation.voided_by_name ?? "—" },
+                { label: "Voided on", value: formatDate(donation.voided_at) },
+              ]
+            : []),
+          { label: "Date", value: formatDate(donation_date) },
+          { label: "Given to", value: donation.branch_name },
+          {
+            label: "Paid by",
+            value: payment_method ? PAYMENT_METHOD_LABELS[payment_method] : "—",
+          },
           {
             label: "Phone",
             value: donation.donor_phone ? (
@@ -49,20 +65,19 @@ export function DonationDetailsDialog({
               "—"
             ),
           },
-          { label: "Branch", value: donation.branch_name },
           { label: "Recorded by", value: donation.created_by_name },
-          { label: "Date", value: formatDate(donation.created_at) },
+          { label: "Recorded on", value: formatDate(created_at) },
         ]}
       />
 
-      {canManage && isLocked && (
+      {canManage && !is_voided && isLocked && (
         <p className="text-xs text-muted-foreground">
           Editing is locked after 7 days. To correct it, void it and record it
           again.
         </p>
       )}
 
-      {canManage && (
+      {canManage && !is_voided && (
         <DialogFooter>
           <Button variant="destructive" onClick={onVoid}>
             <Ban />

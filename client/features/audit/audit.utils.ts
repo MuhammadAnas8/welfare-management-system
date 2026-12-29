@@ -1,3 +1,4 @@
+import { PAYMENT_METHOD_LABELS } from "@/features/donations/donations.utils";
 import {
   EXPENSE_STATUS_LABELS,
   FUND_SOURCE_LABELS,
@@ -16,6 +17,7 @@ export const AUDIT_SUBJECT_LABELS: Record<AuditSubject, string> = {
   transfers: "Transfers",
   branches: "Branches",
   users: "Users",
+  funds: "Balances & Rates",
 };
 
 const ACTION_LABELS: Record<AuditSubject, Record<string, string>> = {
@@ -39,12 +41,18 @@ const ACTION_LABELS: Record<AuditSubject, Record<string, string>> = {
     TRANSFER_ASSIGN: "Request approved",
     TRANSFER_RECEIVE: "Money received",
     TRANSFER_REJECT: "Transfer rejected",
+    TRANSFER_CORRECT: "Transfer corrected",
+    TRANSFER_UNDO_RECEIVE: "Money marked as not arrived",
   },
   branches: { CREATE: "Branch added", UPDATE: "Branch edited" },
   users: {
     UPDATE_PROFILE: "User edited",
     ASSIGN_ROLE: "Added to branch",
     REMOVE_ROLE: "Removed from branch",
+  },
+  funds: {
+    SET_OPENING_BALANCE: "Opening balance set",
+    SET_REFERENCE_RATE: "Reference rate changed",
   },
 };
 
@@ -92,6 +100,8 @@ export function getRecordName(log: AuditLog): string | null {
         ? `${log.from_branch_name ?? "Head Office"} → ${receiver}`
         : receiver;
     }
+    case "funds":
+      return log.branch_name ?? toText(record.currency);
     case "branches":
       return log.branch_name;
     case "users":
@@ -159,6 +169,11 @@ const FIELDS: Record<AuditSubject, Record<string, Field>> = {
     donor_name: { label: "Donor" },
     amount: { label: "Amount", format: formatRecordAmount },
     donor_phone: { label: "Phone" },
+    payment_method: {
+      label: "Paid by",
+      format: fromLabels(PAYMENT_METHOD_LABELS),
+    },
+    donation_date: { label: "Donation date", format: formatDay },
     reason: REASON,
   },
   expenses: {
@@ -171,7 +186,7 @@ const FIELDS: Record<AuditSubject, Record<string, Field>> = {
     fund_source: { label: "Paid from", format: fromLabels(FUND_SOURCE_LABELS) },
     expense_date: {
       label: "Expense date",
-      format: (value) => formatDate(String(value)),
+      format: formatDay,
     },
     description: { label: "Description" },
     status: { label: "Status", format: fromLabels(EXPENSE_STATUS_LABELS) },
@@ -198,7 +213,18 @@ const FIELDS: Record<AuditSubject, Record<string, Field>> = {
     branch_role: { label: "Role", format: fromLabels(BRANCH_ROLE_LABELS) },
     is_active: ACTIVE,
   },
+  funds: {
+    amount: { label: "Opening balance", format: formatRecordAmount },
+    rate: {
+      label: "Rate in rupees",
+      format: (value) => formatAmount(value, "PKR"),
+    },
+  },
 };
+
+function formatDay(value: unknown) {
+  return formatDate(String(value));
+}
 
 function formatRecordAmount(value: unknown, log: AuditLog, isOld: boolean) {
   return formatAmount(value, isOld ? log.old_currency : log.currency);

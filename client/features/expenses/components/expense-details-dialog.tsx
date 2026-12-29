@@ -41,7 +41,7 @@ export function ExpenseDetailsDialog({
   onStatusChanged,
   onClose,
 }: ExpenseDetailsDialogProps) {
-  const actions = getExpenseActions(expense, usePermissions());
+  const { isLocked, ...actions } = getExpenseActions(expense, usePermissions());
   const approveLocal = useApproveLocalExpense();
   const requestHo = useRequestHoFunds();
   const approveHo = useApproveHoExpense();
@@ -59,11 +59,20 @@ export function ExpenseDetailsDialog({
   const items: { label: string; value: React.ReactNode }[] = [
     {
       label: "Status",
-      value: (
+      value: expense.is_voided ? (
+        <StatusBadge status="voided" />
+      ) : (
         <StatusBadge status={status} label={EXPENSE_STATUS_LABELS[status]} />
       ),
     },
   ];
+  if (expense.is_voided) {
+    items.push(
+      { label: "Void reason", value: expense.void_reason ?? "—" },
+      { label: "Voided by", value: expense.voided_by_name ?? "—" },
+      { label: "Voided on", value: formatDate(expense.voided_at) }
+    );
+  }
   if (expense.rejection_reason) {
     items.push({ label: "Reason", value: expense.rejection_reason });
   }
@@ -84,7 +93,10 @@ export function ExpenseDetailsDialog({
     );
   }
   if (expense.rejected_at) {
-    items.push({ label: "Rejected on", value: formatDate(expense.rejected_at) });
+    items.push({
+      label: "Rejected on",
+      value: formatDate(expense.rejected_at),
+    });
   }
   items.push({ label: "Number", value: expense.expense_number });
 
@@ -97,6 +109,13 @@ export function ExpenseDetailsDialog({
       onClose={onClose}
     >
       <DetailList items={items} />
+
+      {isLocked && (
+        <p className="text-xs text-muted-foreground">
+          Editing is locked 7 days after approval. To correct it, void it and
+          record it again.
+        </p>
+      )}
 
       {hasActions && (
         <DialogFooter

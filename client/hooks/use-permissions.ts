@@ -36,7 +36,11 @@ export function usePermissions() {
     return requiredPermissions.every((p) => permissions[p] === true);
   };
 
-  const hasBranchRole = (branchId: string, roles: BranchRole[]): boolean => {
+  /** A null branch is Head Office */
+  const hasBranchRole = (
+    branchId: string | null,
+    roles: BranchRole[]
+  ): boolean => {
     // Only Head Office admins can manage branches, and they can act in all of them
     if (permissions.can_manage_branches) return true;
 
@@ -52,12 +56,25 @@ export function usePermissions() {
     hasBranchRole(branchId, ["branch_admin", "branch_editor", "branch_viewer"]);
 
   /** Add records to a branch */
-  const canRecordInBranch = (branchId: string) =>
+  const canRecordInBranch = (branchId: string | null) =>
     hasBranchRole(branchId, ["branch_admin", "branch_editor"]);
 
   /** Edit and void a branch's records, and move its money */
-  const canManageBranch = (branchId: string) =>
+  const canManageBranch = (branchId: string | null) =>
     hasBranchRole(branchId, ["branch_admin"]);
+
+  /**
+   * Say that money arrived. Only the receiver can, so Head Office admins can't
+   * do it for a branch.
+   */
+  const canConfirmMoney = (branchId: string | null) =>
+    branchId === null
+      ? permissions.can_manage_branches
+      : !!user?.branches.some(
+          (branch) =>
+            branch.branch_id === branchId &&
+            branch.branch_role === "branch_admin"
+        );
 
   return {
     ...permissions,
@@ -68,6 +85,7 @@ export function usePermissions() {
     canViewBranch,
     canRecordInBranch,
     canManageBranch,
+    canConfirmMoney,
     can,
     any,
     all,

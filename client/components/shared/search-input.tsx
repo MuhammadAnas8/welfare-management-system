@@ -12,7 +12,7 @@ interface SearchInputProps {
 /** Pass the value through useDebouncedValue before sending it to the server. */
 export function SearchInput({ label, value, onChange }: SearchInputProps) {
   return (
-    <div className="relative w-full">
+    <div className="relative w-full self-start">
       <Search
         className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground"
         aria-hidden

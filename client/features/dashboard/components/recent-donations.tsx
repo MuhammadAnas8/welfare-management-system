@@ -31,7 +31,7 @@ export function RecentDonations({ branchId }: { branchId?: string }) {
           <li key={donation.id}>
             <RecordRow
               title={donation.donor_name}
-              subtitle={`${donation.branch_name} · ${formatDate(donation.created_at)}`}
+              subtitle={`${donation.branch_name} · ${formatDate(donation.donation_date)}`}
               value={formatCurrency(donation.amount, donation.currency)}
             />
           </li>

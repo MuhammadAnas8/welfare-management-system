@@ -11,6 +11,7 @@ import {
   getSupabaseServiceRoleClient,
 } from '../lib/supabase.js';
 import { SupabaseService } from '../supabase/supabase.service.js';
+import { User } from '../../modules/users/interfaces/user.interface.js';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -44,13 +45,17 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid or expired access token');
     }
 
-    const profile = await this.supabaseService.single(
+    const profile = await this.supabaseService.single<User>(
       this.supabaseService.service
         .from('users')
         .select('*, user_branch_roles!user_branch_roles_user_id_fkey(*)')
         .eq('id', authData.user.id)
         .single(),
     );
+
+    if (profile.is_active === false) {
+      throw new UnauthorizedException('This account has been deactivated');
+    }
 
     req.user = profile;
 

@@ -1,5 +1,6 @@
 import { useAuthStore } from "@/lib/auth/auth.store";
 import { UserPermissions } from "@/lib/auth/auth.types";
+import type { BranchRole } from "@/types/api/users.types";
 
 export function usePermissions() {
   const user = useAuthStore((state) => state.user);
@@ -35,8 +36,38 @@ export function usePermissions() {
     return requiredPermissions.every((p) => permissions[p] === true);
   };
 
+  const hasBranchRole = (branchId: string, roles: BranchRole[]): boolean => {
+    // Only Head Office admins can manage branches, and they can act in all of them
+    if (permissions.can_manage_branches) return true;
+
+    return !!user?.branches.some(
+      (branch) =>
+        branch.branch_id === branchId &&
+        roles.includes(branch.branch_role as BranchRole)
+    );
+  };
+
+  /** View a branch's records */
+  const canViewBranch = (branchId: string) =>
+    hasBranchRole(branchId, ["branch_admin", "branch_editor", "branch_viewer"]);
+
+  /** Add records to a branch */
+  const canRecordInBranch = (branchId: string) =>
+    hasBranchRole(branchId, ["branch_admin", "branch_editor"]);
+
+  /** Edit and void a branch's records, and move its money */
+  const canManageBranch = (branchId: string) =>
+    hasBranchRole(branchId, ["branch_admin"]);
+
   return {
     ...permissions,
+    userId: user?.id,
+    isSuperAdmin: user?.global_role === "super_admin",
+    /** Head Office admins can act in every branch */
+    isHeadOffice: permissions.can_manage_branches,
+    canViewBranch,
+    canRecordInBranch,
+    canManageBranch,
     can,
     any,
     all,

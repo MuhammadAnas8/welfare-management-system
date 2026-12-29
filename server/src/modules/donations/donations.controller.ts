@@ -12,15 +12,13 @@ import { DonationsService } from './donations.service.js';
 import { CreateDonationDto } from './dto/create-donation.dto.js';
 import { UpdateDonationDto } from './dto/update-donation.dto.js';
 import { VoidDonationDto } from './dto/void-donation.dto.js';
-import { CreateTransferDto } from './dto/create-transfer.dto.js';
-import { ConfirmTransferDto } from './dto/confirm-transfer.dto.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.gurad.js';
 import { RolesGuard } from '../../common/guards/roles.guard.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
 import { BranchRole, GlobalRole } from '../users/enums/roles.enum.js';
-import { ApiBearerAuth, ApiOperation, ApiTags, ApiQuery } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { User } from '../users/interfaces/user.interface.js';
-import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { BranchFilterDto } from '../../common/dto/branch-filter.dto.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 
 @ApiTags('Donations')
@@ -36,10 +34,6 @@ export class DonationsController {
     return this.donationsService.getActiveCurrencies();
   }
 
-
-
-
-
   @ApiOperation({ summary: 'Create a new donation' })
   @Roles({ branch: [BranchRole.ADMIN, BranchRole.EDITOR] })
   @Post()
@@ -48,14 +42,12 @@ export class DonationsController {
   }
 
   @ApiOperation({ summary: 'List donations with branch filtering and pagination' })
-  @ApiQuery({ name: 'branchId', required: false })
   @Get()
   findAll(
-    @Query() pagination: PaginationDto,
-    @Query('branchId') branchId: string,
+    @Query() query: BranchFilterDto,
     @CurrentUser() currentUser: User,
   ) {
-    return this.donationsService.findAllDonations(currentUser, pagination, branchId);
+    return this.donationsService.findAllDonations(currentUser, query, query.branch_id);
   }
 
   @ApiOperation({ summary: 'Get donation by ID' })
@@ -77,7 +69,10 @@ export class DonationsController {
   }
 
   @ApiOperation({ summary: 'Void a donation (Admin only)' })
-  @Roles({ branch: [BranchRole.ADMIN] })
+  @Roles({
+    global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN],
+    branch: [BranchRole.ADMIN],
+  })
   @Patch(':id/void')
   void(
     @Param('id') id: string,
@@ -85,36 +80,5 @@ export class DonationsController {
     @CurrentUser() currentUser: User,
   ) {
     return this.donationsService.void(id, dto, currentUser);
-  }
-
-  // --- Transfers ---
-
-  @ApiOperation({ summary: 'Submit funds transfer to Head Office' })
-  @Roles({ branch: [BranchRole.ADMIN] })
-  @Post('transfers')
-  submitTransfer(@Body() dto: CreateTransferDto, @CurrentUser() currentUser: User) {
-    return this.donationsService.submitTransfer(dto, currentUser);
-  }
-
-  @ApiOperation({ summary: 'List transfers with branch filtering and pagination' })
-  @ApiQuery({ name: 'branchId', required: false })
-  @Get('transfers/history')
-  getTransfers(
-    @Query() pagination: PaginationDto,
-    @Query('branchId') branchId: string,
-    @CurrentUser() currentUser: User,
-  ) {
-    return this.donationsService.getTransfers(currentUser, pagination, branchId);
-  }
-
-  @ApiOperation({ summary: 'Confirm received transfer (Head Office Admin only)' })
-  @Roles({ global: [GlobalRole.SUPER_ADMIN, GlobalRole.ADMIN] })
-  @Post('transfers/:id/confirm')
-  confirmTransfer(
-    @Param('id') id: string,
-    @Body() dto: ConfirmTransferDto,
-    @CurrentUser() currentUser: User,
-  ) {
-    return this.donationsService.confirmTransfer(id, dto, currentUser);
   }
 }

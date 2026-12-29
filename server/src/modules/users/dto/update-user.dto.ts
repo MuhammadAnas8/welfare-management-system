@@ -1,20 +1,35 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsBoolean, IsEnum } from 'class-validator';
-import { GlobalRole } from '../enums/roles.enum';
+import {
+  IsString,
+  IsBoolean,
+  IsEnum,
+  IsNotEmpty,
+  MaxLength,
+  ValidateIf,
+} from 'class-validator';
+import { Trim } from '../../../common/decorators/trim.decorator.js';
+import { GlobalRole } from '../enums/roles.enum.js';
+
+/** Like IsOptional, but null is refused */
+const CanLeaveOut = () =>
+  ValidateIf((_dto: object, value: unknown) => value !== undefined);
 
 export class UpdateUserDto {
   @ApiPropertyOptional({ example: 'Muhammad Ali', description: 'Full name of the user' })
-  @IsOptional()
+  @CanLeaveOut()
+  @Trim()
   @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
   full_name?: string;
 
   @ApiPropertyOptional({ description: 'Status of the user' })
-  @IsOptional()
+  @CanLeaveOut()
   @IsBoolean()
   is_active?: boolean;
 
   @ApiPropertyOptional({ enum: GlobalRole, example: GlobalRole.ADMIN, description: 'Global system role' })
-  @IsOptional()
+  @CanLeaveOut()
   @IsEnum(GlobalRole)
   global_role?: GlobalRole;
 }

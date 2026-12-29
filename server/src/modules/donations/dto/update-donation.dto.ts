@@ -1,6 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsNumber, IsOptional, Min, IsEnum } from 'class-validator';
-import { CurrencyCode } from '../enums/currency.enum.js';
+import { IsString, IsNumber, IsOptional, Min } from 'class-validator';
 
 export class UpdateDonationDto {
   @ApiPropertyOptional({ example: 'John Doe' })
@@ -14,12 +13,8 @@ export class UpdateDonationDto {
   donor_phone?: string;
 
   @ApiPropertyOptional({ example: 5000 })
-  @IsNumber()
-  @Min(0)
-  amount?: number;
-
-  @ApiPropertyOptional({ enum: CurrencyCode, example: CurrencyCode.PKR })
   @IsOptional()
-  @IsEnum(CurrencyCode)
-  currency?: CurrencyCode;
+  @IsNumber()
+  @Min(0.001)
+  amount?: number;
 }

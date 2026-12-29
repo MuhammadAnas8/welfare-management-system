@@ -1,5 +1,11 @@
 import axios from "axios";
+import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { useAuthStore } from "@/lib/auth/auth.store";
+
+const AUTH_ATTEMPT_URLS: string[] = [
+  API_ENDPOINTS.auth.login,
+  API_ENDPOINTS.auth.signup,
+];
 
 export const api = axios.create({
   baseURL: `${process.env.NEXT_PUBLIC_API_URL}/api`,
@@ -24,9 +30,7 @@ api.interceptors.response.use(
   async (error) => {
     // A 401 from login/signup means bad credentials, not an expired session,
     // so let the form show the error instead of reloading the page.
-    const isAuthAttempt = ["/auth/login", "/auth/signup"].includes(
-      error.config?.url ?? ""
-    );
+    const isAuthAttempt = AUTH_ATTEMPT_URLS.includes(error.config?.url ?? "");
 
     if (error.response?.status === 401 && !isAuthAttempt) {
       console.error("Unauthorized - Logging out");

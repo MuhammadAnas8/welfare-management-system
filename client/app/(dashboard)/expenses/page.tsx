@@ -1,17 +1,9 @@
-import { Receipt } from "lucide-react";
+import type { Metadata } from "next";
 
-import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/shared/page-header";
+import { ExpensesView } from "@/features/expenses/components/expenses-view";
+
+export const metadata: Metadata = { title: "Expenses" };
 
 export default function ExpensesPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeader title="Expenses" description="Track expense requests and approvals." />
-      <EmptyState
-        icon={Receipt}
-        title="Coming soon"
-        description="This section is still being built."
-      />
-    </div>
-  );
+  return <ExpensesView />;
 }

@@ -1,10 +1,8 @@
 import type { NextConfig } from "next";
-module.exports = {
-  allowedDevOrigins: ['192.168.100.4'],
-}
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Lets phones on the local network open the dev server
+  allowedDevOrigins: ["192.168.100.4"],
 };
 
 export default nextConfig;

@@ -5,59 +5,44 @@ interface LoadingStateProps {
   variant?: "cards" | "table";
 }
 
-export function LoadingState({
-  rows = 4,
-  variant = "cards",
-}: LoadingStateProps) {
+export function LoadingRows({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="divide-y divide-border" role="status" aria-label="Loading">
+      {Array.from({ length: rows }).map((_, index) => (
+        <div key={index} className="flex items-center justify-between p-4 md:px-5">
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="h-6 w-20" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function LoadingState({ rows = 4, variant = "cards" }: LoadingStateProps) {
   if (variant === "table") {
     return (
-      <div className="overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="border-b border-border p-4">
-          <Skeleton className="h-5 w-40 rounded-md" />
-        </div>
-
-        <div className="divide-y divide-border">
-          {Array.from({ length: rows }).map((_, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between px-4 py-5"
-            >
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-40 rounded-md" />
-
-                <Skeleton className="h-3 w-24 rounded-md" />
-              </div>
-
-              <Skeleton className="h-8 w-20 rounded-full" />
-            </div>
-          ))}
-        </div>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <LoadingRows rows={rows} />
       </div>
     );
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div
+      className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4"
+      role="status"
+      aria-label="Loading"
+    >
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="overflow-hidden rounded-3xl border border-border bg-card p-5 shadow-sm"
+          className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4 lg:p-5"
         >
-          <div className="flex items-start justify-between">
-            <div className="space-y-3">
-              <Skeleton className="h-4 w-28 rounded-md" />
-
-              <Skeleton className="h-9 w-32 rounded-lg" />
-            </div>
-
-            <Skeleton className="size-14 rounded-2xl" />
-          </div>
-
-          <div className="mt-6 flex items-center justify-between border-t border-border pt-4">
-            <Skeleton className="h-4 w-24 rounded-md" />
-
-            <Skeleton className="h-2 w-20 rounded-full" />
-          </div>
+          <Skeleton className="h-4 w-20 sm:w-28" />
+          <Skeleton className="h-7 w-full max-w-36" />
         </div>
       ))}
     </div>

@@ -1,14 +1,33 @@
+/**
+ * Invalidate `all` to refresh every list and detail of a resource.
+ */
+function resourceKeys<Resource extends string>(resource: Resource) {
+  return {
+    all: [resource] as const,
+    list: (params: object = {}) =>
+      [resource, "list", params] as const,
+    detail: (id: string) => [resource, "detail", id] as const,
+  };
+}
+
 export const QUERY_KEYS = {
-  dashboard: {
-    stats: ["dashboard-stats"],
-    activity: ["dashboard-activity"],
+  auth: {
+    me: ["auth", "me"] as const,
   },
-
-  donations: {
-    all: ["donations"],
+  branches: resourceKeys("branches"),
+  users: resourceKeys("users"),
+  donations: resourceKeys("donations"),
+  currencies: ["currencies"] as const,
+  transfers: resourceKeys("transfers"),
+  expenses: resourceKeys("expenses"),
+  stats: {
+    all: ["stats"] as const,
+    dashboard: (branchId?: string) =>
+      ["stats", "dashboard", branchId ?? "all"] as const,
+    report: (params: object) => ["stats", "report", params] as const,
+    reportRecords: (params: object) =>
+      ["stats", "report-records", params] as const,
   },
-
-  expenses: {
-    all: ["expenses"],
-  },
+  /** Made on the device from the report, so only a new report changes it */
+  reportPdf: (input: object | null) => ["report-pdf", input] as const,
 };

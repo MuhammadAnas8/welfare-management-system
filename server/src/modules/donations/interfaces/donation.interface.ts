@@ -33,18 +33,3 @@ export interface DonationRaw  {
   branch: { id: string; name: string };
   created_by: { id: string; full_name: string };
 };
-export interface DonationTransfer {
-  id: string;
-  from_branch_id: string;
-  to_branch_id: string;
-  amount_original: number;
-  currency_original: string;
-  estimated_pkr: number;
-  received_pkr: number | null;
-  status: string;
-  submitted_by: string;
-  received_by: string | null;
-  submitted_at: Date;
-  received_at: Date | null;
-  notes: string | null;
-}

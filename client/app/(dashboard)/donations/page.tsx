@@ -1,5 +1,9 @@
-export default function Donations() {
-  return (
-    <h1 className="text-2xl font-bold">Donations</h1>
-  );
+import type { Metadata } from "next";
+
+import { DonationsView } from "@/features/donations/components/donations-view";
+
+export const metadata: Metadata = { title: "Donations" };
+
+export default function DonationsPage() {
+  return <DonationsView />;
 }

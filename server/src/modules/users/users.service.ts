@@ -11,8 +11,12 @@ import { User, UserBranchRole } from './interfaces/user.interface.js';
 import { GlobalRole, BranchRole } from './enums/roles.enum.js';
 import { AuditService } from '../../common/audit/audit.service.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
-import { PaginationDto } from '../../common/dto/pagination.dto.js';
+import { BranchesService } from '../branches/branches.service.js';
+import { UserAccess, UserFilterDto } from './dto/user-filter.dto.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
+
+const ROLES = 'user_branch_roles!user_branch_roles_user_id_fkey';
+const WITH_ROLES = `*, ${ROLES} (*, branches (name))`;
 
 @Injectable()
 export class UsersService {
@@ -20,9 +24,11 @@ export class UsersService {
     private readonly supabase: SupabaseService,
     private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
+    private readonly branchesService: BranchesService,
   ) {}
 
-  private mapUser(u: any): UserResponseDto {
+  /** `visibleBranches` hides the user's roles in other branches */
+  private mapUser(u: any, visibleBranches?: string[]): UserResponseDto {
     return {
       id: u.id,
       full_name: u.full_name,
@@ -30,14 +36,26 @@ export class UsersService {
       global_role: u.global_role,
       is_active: u.is_active,
       created_at: u.created_at,
-      branches: (u.user_branch_roles || []).map((ubr: any) => ({
-        id: ubr.id,
-        branch_id: ubr.branch_id,
-        branch_name: ubr.branches?.name || ubr.branch?.name,
-        branch_role: ubr.branch_role,
-        assigned_at: ubr.assigned_at,
-      })),
+      branches: (u.user_branch_roles || [])
+        .filter(
+          (ubr: any) =>
+            !visibleBranches || visibleBranches.includes(ubr.branch_id),
+        )
+        .map((ubr: any) => ({
+          id: ubr.id,
+          branch_id: ubr.branch_id,
+          branch_name: ubr.branches?.name,
+          branch_role: ubr.branch_role,
+          assigned_at: ubr.assigned_at,
+        })),
     };
+  }
+
+  /** The branches whose people the user may see. undefined means all. */
+  private getManagedBranches(user: User): string[] | undefined {
+    return this.permissionService.isGlobalAdmin(user)
+      ? undefined
+      : this.permissionService.getAuthorizedBranches(user, BranchRole.ADMIN);
   }
 
   private canAssignRole(
@@ -64,46 +82,67 @@ export class UsersService {
     return true;
   }
 
-  async findAll(pagination: PaginationDto) {
-    const query = this.supabase.service.from('users').select(
-      `
-        *,
-        user_branch_roles!user_branch_roles_user_id_fkey (
-          *,
-          branches (name)
-        )
-      `,
-      { count: 'exact' },
-    );
+  async findAll(filter: UserFilterDto, currentUser: User) {
+    if (filter.branch_id) {
+      this.permissionService.checkBranchAccess(currentUser, filter.branch_id, [
+        BranchRole.ADMIN,
+      ]);
+    }
+    const managed = this.getManagedBranches(currentUser);
+    const branchIds = filter.branch_id ? [filter.branch_id] : managed;
+
+    // `membership` only filters, so a user's roles in other branches still load
+    let query: any = this.supabase.service
+      .from('users')
+      .select(
+        branchIds
+          ? `${WITH_ROLES}, membership:${ROLES}!inner (branch_id)`
+          : WITH_ROLES,
+        { count: 'exact' },
+      );
+    if (branchIds) query = query.in('membership.branch_id', branchIds);
+
+    if (filter.access === UserAccess.INACTIVE) {
+      query = query.eq('is_active', false);
+    } else if (filter.access === UserAccess.NONE) {
+      query = query
+        .eq('is_active', true)
+        .not('global_role', 'in', '(super_admin,admin)')
+        .is('user_branch_roles', null);
+    }
+
+    // The value is quoted, so only these characters could change the filter
+    const search = filter.search?.replace(/["\\%*]/g, '').trim();
+    if (search) {
+      query = query.or(
+        `full_name.ilike."%${search}%",email.ilike."%${search}%"`,
+      );
+    }
 
     const result = await this.supabase.paginate<any>(
-      query.order('created_at', { ascending: false }),
-      pagination,
+      query.order('created_at', { ascending: false }).order('id'),
+      filter,
     );
 
     return {
       ...result,
-      data: result.data.map((u) => this.mapUser(u)),
+      data: result.data.map((u) => this.mapUser(u, managed)),
     };
   }
 
-  async findOne(id: string): Promise<UserResponseDto> {
+  async findOne(
+    id: string,
+    visibleBranches?: string[],
+  ): Promise<UserResponseDto> {
     const data = await this.supabase.single<any>(
       this.supabase.service
         .from('users')
-        .select(
-          `
-          *,
-          user_branch_roles!user_branch_roles_user_id_fkey (
-            *,
-            branches (name)
-          )
-        `,
-        )
+        .select(WITH_ROLES)
         .eq('id', id)
         .single(),
+      'User not found',
     );
-    return this.mapUser(data);
+    return this.mapUser(data, visibleBranches);
   }
 
   async update(
@@ -111,13 +150,15 @@ export class UsersService {
     updateDto: UpdateUserDto,
     currentUser: User,
   ): Promise<UserResponseDto> {
-    if (!this.permissionService.canUpdateUser(currentUser, id, updateDto)) {
+    const oldData = await this.findOne(id);
+
+    if (
+      !this.permissionService.canUpdateUser(currentUser, oldData, updateDto)
+    ) {
       throw new ForbiddenException(
         'You do not have permission to update this user or these specific fields',
       );
     }
-
-    const oldData = await this.findOne(id);
 
     await this.supabase.single(
       this.supabase.service
@@ -175,71 +216,86 @@ export class UsersService {
     return { success: true };
   }
 
-  async assignOrUpdateBranchRole(dto: AssignUserRoleDto, currentUser: User) {
-    const { user_id, branch_id, branch_role } = dto;
+  /** By id for a user the admin already sees, or by email for anyone else */
+  private async findAssignee({ user_id, email }: AssignUserRoleDto) {
+    const query = this.supabase.service.from('users').select('id, is_active');
+    const user = await this.supabase.query<{
+      id: string;
+      is_active: boolean;
+    } | null>(
+      (user_id
+        ? query.eq('id', user_id)
+        : // Accounts store emails in lower case
+          query.eq('email', email!.toLowerCase())
+      ).maybeSingle(),
+    );
 
+    if (!user) {
+      throw new NotFoundException(
+        user_id
+          ? 'User not found'
+          : 'No account uses this email. Ask them to sign up first.',
+      );
+    }
+    if (user.is_active === false) {
+      throw new BadRequestException('This account is deactivated');
+    }
+    return user;
+  }
+
+  async assignOrUpdateBranchRole(dto: AssignUserRoleDto, currentUser: User) {
+    const { branch_id, branch_role } = dto;
+
+    if (dto.user_id && dto.email) {
+      throw new BadRequestException('Send either a user or an email, not both');
+    }
     if (!this.canAssignRole(currentUser, branch_id, branch_role)) {
       throw new ForbiddenException('You cannot assign this role');
     }
+    await this.branchesService.checkActive(branch_id);
+    const { id: user_id } = await this.findAssignee(dto);
 
-    const userExists = await this.supabase.service
-      .from('users')
-      .select('id')
-      .eq('id', user_id)
-      .single();
-
-    if (userExists.error) {
-      throw new NotFoundException(
-        `Target user with ID ${user_id} not found in public profile. Ensure they have signed up correctly.`,
-      );
-    }
-
-    const branchExists = await this.supabase.service
-      .from('branches')
-      .select('id')
-      .eq('id', branch_id)
-      .single();
-
-    if (branchExists.error) {
-      throw new NotFoundException(`Branch with ID ${branch_id} not found.`);
-    }
-
-    // The upsert below overwrites any existing role, so the caller must also be
-    // allowed to manage that one (a branch admin can't demote another admin)
-    const currentRoles = await this.supabase.query<UserBranchRole[]>(
+    const currentRole = await this.supabase.query<UserBranchRole | null>(
       this.supabase.service
         .from('user_branch_roles')
         .select('*')
         .eq('user_id', user_id)
-        .eq('branch_id', branch_id),
+        .eq('branch_id', branch_id)
+        .maybeSingle(),
     );
 
+    // Adding someone must not silently change the role they have
+    if (currentRole && dto.email) {
+      throw new BadRequestException(
+        'They are already in this branch. Change their role from the list.',
+      );
+    }
+
+    // The upsert below overwrites any existing role, so the caller must also be
+    // allowed to manage that one (a branch admin can't demote another admin)
     if (
-      currentRoles.some(
-        (r) => !this.canAssignRole(currentUser, branch_id, r.branch_role),
-      )
+      currentRole &&
+      !this.canAssignRole(currentUser, branch_id, currentRole.branch_role)
     ) {
       throw new ForbiddenException("You cannot change this user's role");
     }
 
-    const { data, error } = await this.supabase.service
-      .from('user_branch_roles')
-      .upsert(
-        {
-          user_id,
-          branch_id,
-          branch_role,
-          assigned_at: new Date(),
-          assigned_by: currentUser.id,
-        },
-        { onConflict: 'user_id,branch_id' },
-      )
-      .select()
-      .single();
-
-    if (error) {
-      throw new BadRequestException(error.message);
-    }
+    const data = await this.supabase.single<UserBranchRole>(
+      this.supabase.service
+        .from('user_branch_roles')
+        .upsert(
+          {
+            user_id,
+            branch_id,
+            branch_role,
+            assigned_at: new Date(),
+            assigned_by: currentUser.id,
+          },
+          { onConflict: 'user_id,branch_id' },
+        )
+        .select()
+        .single(),
+    );
 
     await this.auditService.log(
       currentUser,
@@ -247,11 +303,12 @@ export class UsersService {
       'user_branch_roles',
       data.id,
       { branch_id, branch_role, target_user_id: user_id },
+      currentRole,
     );
 
     return {
       message: 'Role assigned successfully',
-      data: await this.findOne(user_id),
+      data: await this.findOne(user_id, this.getManagedBranches(currentUser)),
     };
   }
 }

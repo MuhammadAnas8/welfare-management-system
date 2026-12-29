@@ -16,6 +16,7 @@ import { ExpensesModule } from './modules/expenses/expenses.module.js';
 import { TransfersModule } from './modules/transfers/transfers.module.js';
 import { DashboardModule } from './modules/dashboard/dashboard.module.js';
 import { ReportsModule } from './modules/reports/reports.module.js';
+import { AuditLogsModule } from './modules/audit-logs/audit-logs.module.js';
 @Module({
   imports: [
     AuthModule,
@@ -29,6 +30,7 @@ import { ReportsModule } from './modules/reports/reports.module.js';
     TransfersModule,
     DashboardModule,
     ReportsModule,
+    AuditLogsModule,
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 60 }] // 60 requests per minute

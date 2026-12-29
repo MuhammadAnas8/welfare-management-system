@@ -20,6 +20,7 @@ export const QUERY_KEYS = {
   currencies: ["currencies"] as const,
   transfers: resourceKeys("transfers"),
   expenses: resourceKeys("expenses"),
+  auditLogs: resourceKeys("audit-logs"),
   stats: {
     all: ["stats"] as const,
     dashboard: (branchId?: string) =>

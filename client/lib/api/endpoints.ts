@@ -42,6 +42,8 @@ export const API_ENDPOINTS = {
     void: (id: string) => `/expenses/${id}/void`,
   },
 
+  auditLogs: "/audit-logs",
+
   dashboard: "/dashboard",
 
   reports: {

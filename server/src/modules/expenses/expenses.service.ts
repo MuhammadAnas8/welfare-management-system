@@ -251,6 +251,8 @@ export class ExpensesService {
         'expenses',
         data.id,
         progress,
+        // As it was saved a moment ago, so the entry says what was approved
+        { ...dto, status: ExpenseStatus.DRAFT },
       );
     }
     return this.mapExpense(data);

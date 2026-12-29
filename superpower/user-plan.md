@@ -1,6 +1,6 @@
 # Users page plan
 
-Status: **ready to build**. Build `branch-plan.md` first. This plan reuses its `Trim`,
+Status: **built**, after `branch-plan.md`. This plan reuses its `Trim`,
 `checkActive` and `ConfirmDialog`.
 
 Choices I made, so nothing is left open. Change any of them before you start:
@@ -245,7 +245,7 @@ async findAll(filter: UserFilterDto, currentUser: User) {
 }
 ```
 
-I have not run this query. Test the three filters first, especially `.is('user_branch_roles', null)`,
+Tested. The filter to note is `.is('user_branch_roles', null)`,
 which finds people with no branch role.
 
 **3. Giving a role** (`assignOrUpdateBranchRole`), in this order:

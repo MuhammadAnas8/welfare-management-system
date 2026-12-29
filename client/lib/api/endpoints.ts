@@ -43,4 +43,9 @@ export const API_ENDPOINTS = {
   },
 
   dashboard: "/dashboard",
+
+  reports: {
+    report: "/reports",
+    records: "/reports/records",
+  },
 } as const;

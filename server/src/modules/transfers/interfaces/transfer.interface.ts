@@ -17,6 +17,8 @@ export interface Transfer {
   notes: string | null;
   submitted_by: string;
   submitted_at: string;
+  /** When the money left. Filled in by the database. */
+  sent_at: string | null;
   received_by: string | null;
   received_at: string | null;
   rejected_by: string | null;

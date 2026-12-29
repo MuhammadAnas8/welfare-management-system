@@ -119,8 +119,8 @@ export class PermissionService {
       // Visibility: HO roles see everything
       can_view_all_branches: isGlobalAdmin || isGlobalEditor,
       
-      // Reports: HO roles or Branch Admins
-      can_generate_reports: isGlobalAdmin || isGlobalEditor || hasBranchAdmin,
+      // Reports: HO Admins or Branch Admins
+      can_generate_reports: isGlobalAdmin || hasBranchAdmin,
       
       // Financial Integrity: HO Admins or Branch Admins can void
       can_void_records: isGlobalAdmin || hasBranchAdmin,

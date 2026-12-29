@@ -1,9 +1,16 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ComingSoon } from "@/components/shared/coming-soon";
+import { LoadingState } from "@/components/shared/loading-state";
+import { ReportsView } from "@/features/reports/components/reports-view";
 
 export const metadata: Metadata = { title: "Reports" };
 
 export default function ReportsPage() {
-  return <ComingSoon title="Reports" description="Financial summaries across branches." />;
+  return (
+    // The choices are in the address, which isn't known when the page is built
+    <Suspense fallback={<LoadingState />}>
+      <ReportsView />
+    </Suspense>
+  );
 }

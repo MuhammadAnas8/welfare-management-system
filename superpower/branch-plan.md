@@ -1,6 +1,6 @@
 # Branches page plan
 
-Status: **ready to build**. Build this before `user-plan.md`, which reuses parts of it.
+Status: **built**. The Users page (`user-plan.md`) reuses parts of it.
 
 Choices I made, so nothing is left open. Change any of them before you start:
 

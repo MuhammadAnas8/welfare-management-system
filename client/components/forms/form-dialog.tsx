@@ -34,7 +34,8 @@ export function FormDialog({
         }}
         {...(!description && { "aria-describedby": undefined })}
       >
-        <DialogHeader className="pr-8">
+        {/* A long name or email wraps instead of widening the dialog */}
+        <DialogHeader className="pr-8 wrap-anywhere">
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>

@@ -83,6 +83,11 @@ export class UsersService {
   }
 
   async findAll(filter: UserFilterDto, currentUser: User) {
+    if (filter.branch_id) {
+      this.permissionService.checkBranchAccess(currentUser, filter.branch_id, [
+        BranchRole.ADMIN,
+      ]);
+    }
     const managed = this.getManagedBranches(currentUser);
     const branchIds = filter.branch_id ? [filter.branch_id] : managed;
 

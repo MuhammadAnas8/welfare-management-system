@@ -43,12 +43,12 @@ export class RolesGuard implements CanActivate {
     // 2. Check Branch Roles 
     if (rolesMetadata.branch && rolesMetadata.branch.length > 0) {
 
-      // Try to find branchId in request (params, body, or query)
+      // Try to find branchId in request (params, body, or query). GET has no body.
       const branchId =
         request.params.branchId ||
         request.params.branch_id ||
-        request.body.branchId ||
-        request.body.branch_id ||
+        request.body?.branchId ||
+        request.body?.branch_id ||
         request.query.branchId ||
         request.query.branch_id;
 

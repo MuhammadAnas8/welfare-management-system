@@ -24,6 +24,13 @@ export function formatNumber(value: number) {
   return new Intl.NumberFormat(LOCALE).format(value);
 }
 
+export function formatDateTime(date: Date) {
+  return new Intl.DateTimeFormat(LOCALE, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
 export function formatDate(date: string | null | undefined) {
   if (!date) return "—";
 

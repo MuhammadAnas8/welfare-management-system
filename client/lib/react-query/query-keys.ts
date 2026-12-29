@@ -24,5 +24,10 @@ export const QUERY_KEYS = {
     all: ["stats"] as const,
     dashboard: (branchId?: string) =>
       ["stats", "dashboard", branchId ?? "all"] as const,
+    report: (params: object) => ["stats", "report", params] as const,
+    reportRecords: (params: object) =>
+      ["stats", "report-records", params] as const,
   },
+  /** Made on the device from the report, so only a new report changes it */
+  reportPdf: (input: object | null) => ["report-pdf", input] as const,
 };

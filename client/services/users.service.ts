@@ -2,6 +2,8 @@ import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { http } from "@/lib/api/http";
 import type {
   AssignRoleInput,
+  InviteInput,
+  InviteLink,
   UpdateUserInput,
   User,
   UserListParams,
@@ -25,6 +27,14 @@ export const usersService = {
     );
     return result.data;
   },
+
+  /** Adds a person. Someone with an account only gets the branch. */
+  invite: (input: InviteInput) =>
+    http.post<InviteLink>(API_ENDPOINTS.invites.create, input),
+
+  /** For a lost or expired link. The one before stops working. */
+  renewInviteLink: (userId: string) =>
+    http.post<InviteLink>(API_ENDPOINTS.invites.renewLink(userId)),
 
   /** `roleId` is the id of the entry in `user.branches`, not the branch id */
   removeRole: (roleId: string) => http.delete(removeRole(roleId)),

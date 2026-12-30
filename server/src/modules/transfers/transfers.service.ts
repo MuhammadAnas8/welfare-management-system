@@ -3,7 +3,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
-import { AuditService } from '../../common/audit/audit.service.js';
+import { audited } from '../../common/audit/audited.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { BranchesService } from '../branches/branches.service.js';
@@ -34,7 +34,6 @@ const EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export class TransfersService {
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
     private readonly branchesService: BranchesService,
   ) {}
@@ -393,6 +392,7 @@ export class TransfersService {
     const result = await this.supabase.service
       .from(TABLE)
       .insert({ ...values, status })
+      .setHeader(...audited(currentUser, TABLE, action))
       .select()
       .single();
 
@@ -402,13 +402,7 @@ export class TransfersService {
       values,
     );
     if (saved) return saved;
-    const data = await this.supabase.single<Transfer>(result);
-
-    await this.auditService.log(currentUser, action, TABLE, data.id, {
-      ...form,
-      status,
-    });
-    return data;
+    return this.supabase.single<Transfer>(result);
   }
 
   /** Matching on the status stops two people from handling the same transfer */
@@ -423,6 +417,7 @@ export class TransfersService {
       this.supabase.service
         .from(TABLE)
         .update(values)
+        .setHeader(...audited(currentUser, TABLE, action))
         .eq('id', transfer.id)
         .eq('status', expected)
         .select()
@@ -432,14 +427,6 @@ export class TransfersService {
       throw new BadRequestException('This transfer has already been handled');
     }
 
-    await this.auditService.log(
-      currentUser,
-      action,
-      TABLE,
-      transfer.id,
-      values,
-      transfer,
-    );
     return data;
   }
 }

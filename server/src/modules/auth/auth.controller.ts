@@ -9,7 +9,8 @@ import {
 } from '@nestjs/common';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
-import { SignupDto } from './dto/signup.dto.js';
+import { RefreshDto } from './dto/refresh.dto.js';
+import { LimitAttempts } from '../../common/config/request-limits.js';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.gurad.js';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { MeResponseDto } from './dto/me.response.dto.js';
@@ -19,23 +20,29 @@ import { AuthResponseDto } from './dto/auth-response.dto.js';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @ApiOperation({ operationId: 'signup', summary: 'User registration' })
-  @ApiOkResponse({ type: AuthResponseDto })
-  @Post('signup')
-  signup(@Body() payload: SignupDto): Promise<AuthResponseDto> {
-    return this.authService.signup(payload);
-  }
-
   @ApiOperation({
     operationId: 'login',
     summary: 'User login',
     description: 'Returns access token',
   })
   @ApiOkResponse({ type: AuthResponseDto })
+  @LimitAttempts()
   @Post('login')
   @HttpCode(200)
   login(@Body() payload: LoginDto): Promise<AuthResponseDto> {
     return this.authService.login(payload);
+  }
+
+  @ApiOperation({
+    operationId: 'refresh',
+    summary: 'Renew the session',
+    description: 'The old refresh token stops working',
+  })
+  @ApiOkResponse({ type: AuthResponseDto })
+  @Post('refresh')
+  @HttpCode(200)
+  refresh(@Body() { refresh_token }: RefreshDto): Promise<AuthResponseDto> {
+    return this.authService.refresh(refresh_token);
   }
 
   @ApiBearerAuth()

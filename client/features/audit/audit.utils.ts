@@ -8,11 +8,13 @@ import {
   BRANCH_ROLE_LABELS,
   GLOBAL_ROLE_LABELS,
 } from "@/features/users/users.utils";
+import { formatMonth } from "@/lib/dates";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { AuditLog, AuditSubject } from "@/types/api/audit.types";
 
 export const AUDIT_SUBJECT_LABELS: Record<AuditSubject, string> = {
   donations: "Donations",
+  donors: "Donors",
   expenses: "Expenses",
   transfers: "Transfers",
   branches: "Branches",
@@ -26,6 +28,7 @@ const ACTION_LABELS: Record<AuditSubject, Record<string, string>> = {
     UPDATE: "Donation edited",
     VOID: "Donation voided",
   },
+  donors: { CREATE: "Donor added", UPDATE: "Donor edited" },
   expenses: {
     CREATE: "Expense recorded",
     UPDATE: "Expense edited",
@@ -46,6 +49,7 @@ const ACTION_LABELS: Record<AuditSubject, Record<string, string>> = {
   },
   branches: { CREATE: "Branch added", UPDATE: "Branch edited" },
   users: {
+    INVITE: "Person invited",
     UPDATE_PROFILE: "User edited",
     ASSIGN_ROLE: "Added to branch",
     REMOVE_ROLE: "Removed from branch",
@@ -68,6 +72,9 @@ export function getActionLabel({
     !!old_data &&
     new_data.is_active !== old_data.is_active;
   if (wasSwitched) {
+    if (subject === "donors") {
+      return new_data.is_active ? "Donates again" : "Stopped donating";
+    }
     const noun = subject === "users" ? "User" : "Branch";
     return `${noun} ${new_data.is_active ? "reactivated" : "deactivated"}`;
   }
@@ -92,6 +99,8 @@ export function getRecordName(log: AuditLog): string | null {
   switch (log.subject) {
     case "donations":
       return toText(record.donor_name);
+    case "donors":
+      return toText(record.name);
     case "expenses":
       return toText(record.title);
     case "transfers": {
@@ -174,7 +183,17 @@ const FIELDS: Record<AuditSubject, Record<string, Field>> = {
       format: fromLabels(PAYMENT_METHOD_LABELS),
     },
     donation_date: { label: "Donation date", format: formatDay },
+    covers_from: { label: "Pays from", format: formatFirstOfMonth },
+    covers_to: { label: "Pays until", format: formatFirstOfMonth },
+    // Older entries
     reason: REASON,
+    void_reason: REASON,
+  },
+  donors: {
+    name: { label: "Name" },
+    phone: { label: "Phone" },
+    branch_id: { label: "Donates to", format: formatNewBranch },
+    is_active: ACTIVE,
   },
   expenses: {
     title: { label: "Expense" },
@@ -221,6 +240,16 @@ const FIELDS: Record<AuditSubject, Record<string, Field>> = {
     },
   },
 };
+
+function formatFirstOfMonth(value: unknown) {
+  return formatMonth(String(value));
+}
+
+/** Only for a move. The entry has just the new branch's name. */
+function formatNewBranch(_value: unknown, log: AuditLog, isOld: boolean) {
+  if (!log.old_data || log.new_data?.branch_id === undefined) return null;
+  return isOld ? "Another branch" : log.branch_name;
+}
 
 function formatDay(value: unknown) {
   return formatDate(String(value));

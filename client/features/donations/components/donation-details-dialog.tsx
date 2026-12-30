@@ -7,6 +7,7 @@ import { DetailList } from "@/components/shared/detail-list";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { formatMonths } from "@/lib/dates";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Donation } from "@/types/api/donations.types";
 
@@ -48,6 +49,13 @@ export function DonationDetailsDialog({
             : []),
           { label: "Date", value: formatDate(donation_date) },
           { label: "Given to", value: donation.branch_name },
+          {
+            label: "Pays for",
+            value:
+              donation.covers_from && donation.covers_to
+                ? formatMonths(donation.covers_from, donation.covers_to)
+                : "One-time donation",
+          },
           {
             label: "Paid by",
             value: payment_method ? PAYMENT_METHOD_LABELS[payment_method] : "—",

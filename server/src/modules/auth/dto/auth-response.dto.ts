@@ -25,9 +25,6 @@ export class UserPermissionsDto {
 }
 
 export class AuthResponseDto {
-  @ApiProperty({ required: false })
-  message?: string;
-
   @ApiProperty()
   id!: string;
 
@@ -43,14 +40,11 @@ export class AuthResponseDto {
   @ApiProperty({ type: [UserBranchRoleDto] })
   branches!: UserBranchRoleDto[];
 
-  @ApiProperty({ required: false })
-  accessToken?: string;
+  @ApiProperty()
+  accessToken!: string;
 
-  @ApiProperty({ required: false })
-  refreshToken?: string;
-
-  @ApiProperty({ required: false })
-  expiresAt?: number;
+  @ApiProperty()
+  refreshToken!: string;
 
   @ApiProperty({ type: UserPermissionsDto })
   permissions!: UserPermissionsDto;

@@ -10,7 +10,8 @@ import type {
 const urls = API_ENDPOINTS.expenses;
 
 export const expensesService = {
-  list: (params?: ExpenseListParams) => http.getPage<Expense>(urls.list, params),
+  list: (params?: ExpenseListParams) =>
+    http.getPage<Expense>(urls.list, params),
 
   get: (id: string) => http.get<Expense>(urls.detail(id)),
 

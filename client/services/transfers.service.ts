@@ -39,8 +39,7 @@ export const transfersService = {
     http.patch<TransferRecord>(urls.correct(id), input),
 
   /** For money that was confirmed but never came. It is on the way again. */
-  undoReceive: (id: string) =>
-    http.post<TransferRecord>(urls.undoReceive(id)),
+  undoReceive: (id: string) => http.post<TransferRecord>(urls.undoReceive(id)),
 
   /** Refuses a request, or returns money that never arrived to its sender */
   reject: (id: string, reason: string) =>

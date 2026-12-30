@@ -6,7 +6,7 @@ import {
 import { checkRecordDate } from '../../common/lib/record-date.js';
 import { searchIn } from '../../common/lib/search.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
-import { AuditService } from '../../common/audit/audit.service.js';
+import { audited } from '../../common/audit/audited.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
 import { BranchesService } from '../branches/branches.service.js';
 import { User } from '../users/interfaces/user.interface.js';
@@ -42,7 +42,6 @@ const EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export class ExpensesService {
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
     private readonly branchesService: BranchesService,
   ) {}
@@ -87,12 +86,12 @@ export class ExpensesService {
   /**
    * Numbers come from counting rows, so two expenses saved at the same moment
    * can get the same one. The database refuses the second, which tries the next.
-   * `isRepeat`: the form was sent twice, and this is what the first one saved.
    */
   private async insertWithNumber(
     form: CreateExpenseDto & { created_by: string },
     progress: object,
-  ): Promise<{ data: any; isRepeat: boolean }> {
+    auditHeader: ReturnType<typeof audited>,
+  ): Promise<any> {
     const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     let sequence = 0;
 
@@ -109,6 +108,7 @@ export class ExpensesService {
           ...progress,
           expense_number: `EXP-${datePart}-${sequence.toString().padStart(4, '0')}`,
         })
+        .setHeader(...auditHeader)
         .select(WITH_NAMES)
         .single();
 
@@ -118,16 +118,13 @@ export class ExpensesService {
         { ...form },
         WITH_NAMES,
       );
-      if (saved) return { data: saved, isRepeat: true };
+      if (saved) return saved;
 
       if (
         result.error?.code !== UNIQUE_VIOLATION ||
         attempt === MAX_NUMBER_ATTEMPTS
       ) {
-        return {
-          data: await this.supabase.single<any>(result),
-          isRepeat: false,
-        };
+        return this.supabase.single<any>(result);
       }
     }
   }
@@ -143,6 +140,7 @@ export class ExpensesService {
       this.supabase.service
         .from('expenses')
         .update(values)
+        .setHeader(...audited(currentUser, 'expenses', action))
         .eq('id', expense.id)
         .eq('status', expense.status)
         .eq('is_voided', false)
@@ -155,14 +153,6 @@ export class ExpensesService {
       );
     }
 
-    await this.auditService.log(
-      currentUser,
-      action,
-      'expenses',
-      expense.id,
-      values,
-      expense,
-    );
     return this.mapExpense(data);
   }
 
@@ -264,33 +254,20 @@ export class ExpensesService {
         ? this.approval(currentUser)
         : { status };
 
-    // The database checks the balance of an approved expense as it saves
-    const { data, isRepeat } = await this.insertWithNumber(
-      { ...dto, created_by: currentUser.id },
-      progress,
-    );
-    if (isRepeat) return this.mapExpense(data);
-
-    await this.auditService.log(
-      currentUser,
-      'CREATE',
-      'expenses',
-      data.id,
-      dto,
-    );
-    if (status !== ExpenseStatus.DRAFT) {
-      const approveAction =
-        dto.fund_source === FundSource.LOCAL ? 'APPROVE_LOCAL' : 'APPROVE_HO';
-      await this.auditService.log(
-        currentUser,
-        status === ExpenseStatus.APPROVED ? approveAction : 'REQUEST_HO',
-        'expenses',
-        data.id,
-        progress,
-        // As it was saved a moment ago, so the entry says what was approved
-        { ...dto, status: ExpenseStatus.DRAFT },
+    const actions = ['CREATE'];
+    if (status === ExpenseStatus.PENDING) actions.push('REQUEST_HO');
+    if (status === ExpenseStatus.APPROVED) {
+      actions.push(
+        dto.fund_source === FundSource.LOCAL ? 'APPROVE_LOCAL' : 'APPROVE_HO',
       );
     }
+
+    // The database checks the balance of an approved expense as it saves
+    const data = await this.insertWithNumber(
+      { ...dto, created_by: currentUser.id },
+      progress,
+      audited(currentUser, 'expenses', ...actions),
+    );
     return this.mapExpense(data);
   }
 

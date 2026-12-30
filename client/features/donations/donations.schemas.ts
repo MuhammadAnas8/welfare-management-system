@@ -1,14 +1,24 @@
 import { z } from "zod";
 
+import { phoneSchema } from "@/features/donors/donors.schemas";
 import { getToday } from "@/lib/dates";
+
+/** Value of `months` for a donation that is not for a month */
+export const ONE_TIME = "one-time";
 
 export const donationSchema = z.object({
   branch_id: z.string().min(1, "Select a branch"),
-  donor_name: z.string().trim().min(1, "Enter the donor's name"),
-  donor_phone: z
+  /** Empty for someone new */
+  donor_id: z.string(),
+  donor_name: z
     .string()
     .trim()
-    .regex(/^(\+?[\d\s-]{7,20})?$/, "Enter a valid phone number"),
+    .min(1, "Enter the donor's name")
+    .max(100, "Use 100 characters or fewer"),
+  donor_phone: phoneSchema,
+  /** How many months it pays for, or ONE_TIME */
+  months: z.string().min(1, "Choose what it pays for"),
+  covers_from: z.string(),
   amount: z
     .number("Enter an amount")
     .positive("The amount must be more than zero"),

@@ -53,6 +53,17 @@ export function useAssignRole() {
   });
 }
 
+export function useInviteUser() {
+  return useMutation({
+    mutationFn: usersService.invite,
+    onSuccess: useInvalidateUsers(),
+  });
+}
+
+export function useRenewInviteLink() {
+  return useMutation({ mutationFn: usersService.renewInviteLink });
+}
+
 export function useRemoveRole() {
   return useMutation({
     mutationFn: usersService.removeRole,

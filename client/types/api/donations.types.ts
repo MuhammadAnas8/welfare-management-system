@@ -1,14 +1,7 @@
 import type { PaginationParams } from "@/lib/api/response";
 
 export type CurrencyCode =
-  | "AED"
-  | "BHD"
-  | "KWD"
-  | "OMR"
-  | "PKR"
-  | "QAR"
-  | "SAR"
-  | "USD";
+  "AED" | "BHD" | "KWD" | "OMR" | "PKR" | "QAR" | "SAR" | "USD";
 
 export interface Currency {
   code: CurrencyCode;
@@ -23,6 +16,8 @@ export type PaymentMethod = "cash" | "bank" | "wallet";
 /** Item in the donations list */
 export interface Donation {
   id: string;
+  /** null only for old voided donations */
+  donor_id: string | null;
   donor_name: string;
   donor_phone: string | null;
   amount: number;
@@ -35,6 +30,9 @@ export interface Donation {
   donation_date: string;
   /** null for older donations */
   payment_method: PaymentMethod | null;
+  /** First and last month it pays for. null for a one-time donation. */
+  covers_from: string | null;
+  covers_to: string | null;
   is_voided: boolean;
   void_reason: string | null;
   voided_at: string | null;
@@ -85,13 +83,23 @@ export interface CreateDonationInput {
   branch_id?: string;
   donation_date: string;
   payment_method: PaymentMethod;
-  donor_name: string;
+  /** Leave out for someone new, and send their name */
+  donor_id?: string;
+  donor_name?: string;
   donor_phone?: string;
+  /** Leave out for a one-time donation */
+  covers_from?: string;
+  covers_to?: string;
   /** In the branch's currency, or PKR for Head Office */
   amount: number;
 }
 
 export interface UpdateDonationInput {
+  /** null for someone new, with their name */
+  donor_id?: string | null;
+  /** Both null for a one-time donation */
+  covers_from?: string | null;
+  covers_to?: string | null;
   donor_name?: string;
   /** null clears it */
   donor_phone?: string | null;

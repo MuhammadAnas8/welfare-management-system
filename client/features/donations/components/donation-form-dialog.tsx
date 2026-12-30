@@ -14,17 +14,45 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { usePermissions } from "@/hooks/use-permissions";
 import { HEAD_OFFICE } from "@/lib/constants/organization";
 import { createId } from "@/lib/create-id";
-import { getToday } from "@/lib/dates";
+import {
+  countMonths,
+  formatMonth,
+  formatMonths,
+  getThisMonth,
+  getToday,
+  moveMonth,
+} from "@/lib/dates";
 import type { Branch } from "@/types/api/branches.types";
 import type { Donation } from "@/types/api/donations.types";
+import type { Donor } from "@/types/api/donors.types";
 
 import { useCreateDonation, useUpdateDonation } from "../donations.queries";
 import {
   donationSchema,
+  ONE_TIME,
   type DonationFormInput,
   type DonationFormValues,
 } from "../donations.schemas";
-import { PAYMENT_METHOD_LABELS } from "../donations.utils";
+import { getMonthsOptions, PAYMENT_METHOD_LABELS } from "../donations.utils";
+import { DonorField } from "./donor-field";
+
+const getMonths = ({ covers_from, covers_to }: Donation) =>
+  covers_from && covers_to
+    ? String(countMonths(covers_from, covers_to))
+    : ONE_TIME;
+
+/** Two years back and one ahead, and the chosen month if it is further away */
+function getStartMonths(selected: string) {
+  const months = Array.from({ length: 37 }, (_, index) =>
+    moveMonth(getThisMonth(), 12 - index)
+  );
+  if (!months.includes(selected)) months.push(selected);
+
+  return months
+    .sort()
+    .reverse()
+    .map((month) => ({ value: month, label: formatMonth(month) }));
+}
 
 interface DonationFormDialogProps {
   /** Leave out to record a new donation */
@@ -61,7 +89,7 @@ export function DonationFormDialog({
     holders.find(({ value }) => value === defaultBranchId) ??
     (holders.length === 1 ? holders[0] : undefined);
 
-  const { control, handleSubmit } = useForm<
+  const { control, handleSubmit, setValue } = useForm<
     DonationFormInput,
     unknown,
     DonationFormValues
@@ -71,6 +99,7 @@ export function DonationFormDialog({
       branch_id: donation
         ? (donation.branch_id ?? HEAD_OFFICE)
         : (defaultHolder?.value ?? ""),
+      donor_id: donation?.donor_id ?? "",
       donor_name: donation?.donor_name ?? "",
       donor_phone: donation?.donor_phone ?? "",
       amount: donation?.amount,
@@ -79,21 +108,69 @@ export function DonationFormDialog({
         ? (donation.payment_method ?? undefined)
         : "cash",
       donation_date: donation?.donation_date ?? getToday(),
+      // Left empty for a new one, so nobody forgets to choose
+      months: donation ? getMonths(donation) : "",
+      covers_from: donation?.covers_from ?? getThisMonth(),
     },
   });
 
   // Each branch has one currency, so there is nothing to choose
-  const branchId = useWatch({ control, name: "branch_id" });
+  const [branchId, donorId, donorName, months, coversFrom] = useWatch({
+    control,
+    name: ["branch_id", "donor_id", "donor_name", "months", "covers_from"],
+  });
+  const isMonthly = !!months && months !== ONE_TIME;
   const currency =
     donation?.currency ??
     holders.find(({ value }) => value === branchId)?.currency;
 
-  function onSubmit({ branch_id, donor_phone, ...values }: DonationFormValues) {
+  function selectDonor({ id, name, phone, paid_until }: Donor) {
+    setValue("donor_id", id);
+    setValue("donor_name", name, { shouldValidate: true });
+    setValue("donor_phone", phone ?? "");
+    // The first month they have not paid
+    if (paid_until) setValue("covers_from", moveMonth(paid_until, 1));
+  }
+
+  function clearDonor() {
+    setValue("donor_id", "");
+    setValue("donor_name", "");
+    setValue("donor_phone", "");
+  }
+
+  function onSubmit({
+    branch_id,
+    donor_id,
+    donor_name,
+    donor_phone,
+    months,
+    covers_from,
+    ...values
+  }: DonationFormValues) {
+    const covers =
+      months === ONE_TIME
+        ? null
+        : {
+            covers_from,
+            covers_to: moveMonth(covers_from, Number(months) - 1),
+          };
+
     if (donation) {
       updateDonation.mutate(
         {
           id: donation.id,
-          input: { ...values, donor_phone: donor_phone || null },
+          input: {
+            ...values,
+            ...(covers ?? { covers_from: null, covers_to: null }),
+            // The name belongs to the donor, and is corrected there
+            ...(donor_id
+              ? { donor_id }
+              : {
+                  donor_id: null,
+                  donor_name,
+                  donor_phone: donor_phone || null,
+                }),
+          },
         },
         { onSuccess: onClose }
       );
@@ -101,9 +178,12 @@ export function DonationFormDialog({
       createDonation.mutate(
         {
           ...values,
+          ...covers,
           id,
           branch_id: branch_id === HEAD_OFFICE ? undefined : branch_id,
-          donor_phone: donor_phone || undefined,
+          ...(donor_id
+            ? { donor_id }
+            : { donor_name, donor_phone: donor_phone || undefined }),
         },
         { onSuccess: onClose }
       );
@@ -131,24 +211,47 @@ export function DonationFormDialog({
               value,
               label: `${label} (${currency})`,
             }))}
+            // Donors belong to one branch
+            onValueChange={() => donorId && clearDonor()}
             required
           />
         )}
-        <FormInput
+        <DonorField
           control={control}
-          name="donor_name"
-          label="Donor name"
-          autoComplete="off"
+          branchId={branchId}
+          donorId={donorId}
+          name={donorName}
+          onSelect={selectDonor}
+          onClear={clearDonor}
+        />
+        {!donorId && (
+          <FormInput
+            control={control}
+            name="donor_phone"
+            label="Phone"
+            type="tel"
+            autoComplete="off"
+            placeholder="+92 300 1234567"
+          />
+        )}
+        <FormSelect
+          control={control}
+          name="months"
+          label="Pays for"
+          placeholder="Choose what it pays for"
+          options={getMonthsOptions(months)}
           required
         />
-        <FormInput
-          control={control}
-          name="donor_phone"
-          label="Phone"
-          type="tel"
-          autoComplete="off"
-          placeholder="+92 300 1234567"
-        />
+        {isMonthly && (
+          <FormSelect
+            control={control}
+            name="covers_from"
+            label="Starting from"
+            description={`Pays for ${formatMonths(coversFrom, moveMonth(coversFrom, Number(months) - 1))}`}
+            options={getStartMonths(coversFrom)}
+            required
+          />
+        )}
         <FormCurrencyInput
           control={control}
           name="amount"

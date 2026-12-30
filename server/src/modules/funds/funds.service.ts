@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { AuditService } from '../../common/audit/audit.service.js';
+import { audited } from '../../common/audit/audited.js';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { BranchesService } from '../branches/branches.service.js';
 import { CurrencyCode } from '../donations/enums/currency.enum.js';
@@ -28,7 +28,6 @@ interface ReferenceRate {
 export class FundsService {
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly auditService: AuditService,
     private readonly branchesService: BranchesService,
   ) {}
 
@@ -109,18 +108,13 @@ export class FundsService {
         ? table().update(values).eq('id', current.id)
         : table().insert(values)
       )
+        .setHeader(
+          ...audited(currentUser, 'opening_balances', 'SET_OPENING_BALANCE'),
+        )
         .select('id')
         .single(),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'SET_OPENING_BALANCE',
-      'opening_balances',
-      id,
-      { branch_id: branchId, amount },
-      current && { branch_id: branchId, amount: current.amount },
-    );
     return this.getSetup();
   }
 
@@ -142,17 +136,12 @@ export class FundsService {
           updated_by: currentUser.id,
           updated_at: new Date(),
         })
+        .setHeader(
+          ...audited(currentUser, 'reference_rates', 'SET_REFERENCE_RATE'),
+        )
         .eq('id', current.id),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'SET_REFERENCE_RATE',
-      'reference_rates',
-      current.id,
-      { currency, rate },
-      { currency, rate: current.rate },
-    );
     return (await this.getSetup()).reference_rates;
   }
 }

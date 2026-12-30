@@ -1,38 +1,58 @@
-import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
-import { UserProfile } from './auth.types';
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
+import type { AuthResponse, UserProfile } from "./auth.types";
 
 interface AuthState {
   user: UserProfile | null;
   token: string | null;
+  /** Gets a new token when it runs out, once */
+  refreshToken: string | null;
   isAuthenticated: boolean;
-  setAuth: (user: UserProfile, token: string) => void;
+  /** After signing in, and each time the session is renewed */
+  setSession: (response: AuthResponse) => void;
+  setUser: (user: UserProfile) => void;
   logout: () => void;
 }
 
-const AUTH_COOKIE = 'vwms_token';
+/** Only tells proxy.ts that someone is signed in. The server never reads it. */
+const AUTH_COOKIE = "vwms_token";
+const COOKIE_DAYS = 60;
+
+const STORAGE_KEY = "vwms-auth-storage";
+
+function rememberSession() {
+  document.cookie = `${AUTH_COOKIE}=1; path=/; max-age=${60 * 60 * 24 * COOKIE_DAYS}; samesite=lax`;
+}
 
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
       token: null,
+      refreshToken: null,
       isAuthenticated: false,
-      setAuth: (user, token) => {
-        // Set cookie for proxy.ts
-        document.cookie = `${AUTH_COOKIE}=${token}; path=/; max-age=${60 * 60 * 24 * 7}`; // 7 days
-        set({ user, token, isAuthenticated: true });
+      setSession: ({ accessToken, refreshToken, ...user }) => {
+        rememberSession();
+        set({ user, token: accessToken, refreshToken, isAuthenticated: true });
+      },
+      setUser: (user) => {
+        rememberSession();
+        set({ user });
       },
       logout: () => {
-        // Clear cookie
-        document.cookie = `${AUTH_COOKIE}=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT;`;
-        // Clear storage
-        localStorage.removeItem('vwms-auth-storage');
-        set({ user: null, token: null, isAuthenticated: false });
+        document.cookie = `${AUTH_COOKIE}=; path=/; max-age=0`;
+        localStorage.removeItem(STORAGE_KEY);
+        set({
+          user: null,
+          token: null,
+          refreshToken: null,
+          isAuthenticated: false,
+        });
       },
     }),
     {
-      name: 'vwms-auth-storage',
+      name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
     }
   )

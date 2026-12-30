@@ -2,43 +2,36 @@ import { API_ENDPOINTS } from "@/lib/api/endpoints";
 import { http } from "@/lib/api/http";
 import { useAuthStore } from "@/lib/auth/auth.store";
 import type {
+  AcceptInviteInput,
   AuthResponse,
+  InviteDetails,
   LoginDto,
-  SignupDto,
   UserProfile,
 } from "@/lib/auth/auth.types";
 
+const { auth, invites } = API_ENDPOINTS;
+
 export const authService = {
-  async login(input: LoginDto): Promise<AuthResponse> {
-    const result = await http.post<AuthResponse>(API_ENDPOINTS.auth.login, input);
-    const { accessToken, ...profile } = result;
-
-    if (!accessToken) {
-      throw new Error("Login response did not include an access token");
-    }
-
-    useAuthStore.getState().setAuth(profile, accessToken);
-    return result;
+  async login(input: LoginDto): Promise<void> {
+    const response = await http.post<AuthResponse>(auth.login, input);
+    useAuthStore.getState().setSession(response);
   },
 
-  async signup(input: SignupDto): Promise<AuthResponse> {
-    const result = await http.post<AuthResponse>(API_ENDPOINTS.auth.signup, input);
-    const { accessToken, ...profile } = result;
+  checkInvite: (token: string) =>
+    http.post<InviteDetails>(invites.check, { token }),
 
-    // No token means the account still needs email confirmation
-    if (accessToken) {
-      useAuthStore.getState().setAuth(profile, accessToken);
-    }
-
-    return result;
+  /** Saves the password and signs in */
+  async acceptInvite(input: AcceptInviteInput): Promise<void> {
+    const response = await http.post<AuthResponse>(invites.accept, input);
+    useAuthStore.getState().setSession(response);
   },
 
   async getMe(): Promise<UserProfile> {
-    const profile = await http.get<UserProfile>(API_ENDPOINTS.auth.me);
+    const profile = await http.get<UserProfile>(auth.me);
 
     // Skip if the user logged out while this was loading
-    const { token, setAuth } = useAuthStore.getState();
-    if (token) setAuth(profile, token);
+    const { token, setUser } = useAuthStore.getState();
+    if (token) setUser(profile);
 
     return profile;
   },

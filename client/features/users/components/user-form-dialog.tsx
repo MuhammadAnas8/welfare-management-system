@@ -26,7 +26,11 @@ interface UserFormDialogProps {
   onClose: () => void;
 }
 
-export function UserFormDialog({ user, onSaved, onClose }: UserFormDialogProps) {
+export function UserFormDialog({
+  user,
+  onSaved,
+  onClose,
+}: UserFormDialogProps) {
   const updateUser = useUpdateUser();
   const permissions = usePermissions();
   const { canChangeAccess } = getUserActions(user, permissions);
@@ -53,11 +57,7 @@ export function UserFormDialog({ user, onSaved, onClose }: UserFormDialogProps) 
 
   return (
     <FormDialog title="Edit user" description={user.email} onClose={onClose}>
-      <form
-        onSubmit={handleSubmit(onSubmit)}
-        className="grid gap-4"
-        noValidate
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" noValidate>
         <FormInput
           control={control}
           name="full_name"

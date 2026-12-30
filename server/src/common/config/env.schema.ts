@@ -21,7 +21,9 @@ export const envSchema = z.object({
     )
     .pipe(z.array(z.url()).min(1)),
 
-
+  // Servers between the internet and this one, such as 1 on most hosting.
+  // Without it, everyone seems to have the same internet address.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
 });
 
 export type Env = z.infer<typeof envSchema>;

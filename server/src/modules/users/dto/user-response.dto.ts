@@ -33,6 +33,9 @@ export class UserResponseDto {
   @ApiProperty()
   is_active!: boolean;
 
+  @ApiProperty({ description: 'false until they use their invite link' })
+  has_joined!: boolean;
+
   @ApiProperty()
   created_at!: Date;
 

@@ -1,15 +1,14 @@
 import {
-  BadRequestException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
 import { LoginDto } from './dto/login.dto.js';
-import { SignupDto } from './dto/signup.dto.js';
 import { User } from '../users/interfaces/user.interface.js';
-import {
-  AuthResponseDto,
-} from './dto/auth-response.dto.js';
+import type { Session } from '@supabase/supabase-js';
+import { createSupabaseSessionClient } from '../../common/lib/supabase.js';
+import { AuthResponseDto } from './dto/auth-response.dto.js';
 import { MeResponseDto } from './dto/me.response.dto.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
 
@@ -30,13 +29,8 @@ export class AuthService {
     );
   }
 
-  private mapAuthResponse(
-    profile: any,
-    session: any,
-    message?: string,
-  ): AuthResponseDto {
+  private mapAuthResponse(profile: any, session: Session): AuthResponseDto {
     return {
-      message,
       id: profile.id,
       email: profile.email,
       name: profile.full_name,
@@ -47,9 +41,8 @@ export class AuthService {
         branch_role: ubr.branch_role,
         assigned_at: ubr.assigned_at,
       })),
-      accessToken: session?.access_token,
-      refreshToken: session?.refresh_token,
-      expiresAt: session?.expires_at,
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
       permissions: this.permissionService.getPermissions(profile),
     };
   }
@@ -70,48 +63,43 @@ export class AuthService {
     };
   }
 
-  async signup(payload: SignupDto): Promise<AuthResponseDto> {
-    const { data, error } = await this.supabase.anon.auth.signUp({
-      email: payload.email,
-      password: payload.password,
-      options: {
-        data: {
-          name: payload.name,
-        },
-      },
-    });
-
-    if (error) {
-      throw new BadRequestException(error.message);
-    }
-
-    const message = data.session
-      ? 'Signup successful.'
-      : 'Signup successful. Check your email for confirmation.';
-
-    // Fetch full profile (created by trigger)
-    const profile = await this.getFullProfile(data.user!.id);
-
-    return this.mapAuthResponse(profile, data.session, message);
-  }
-
-  async login(payload: LoginDto): Promise<AuthResponseDto> {
-    const { data, error } = await this.supabase.anon.auth.signInWithPassword({
-      email: payload.email,
-      password: payload.password,
-    });
-
-    if (error || !data.session) {
-      throw new UnauthorizedException(error?.message ?? 'Invalid credentials');
-    }
-
-    const profile = await this.getFullProfile(data.user.id);
+  private async startSession(session: Session): Promise<AuthResponseDto> {
+    const profile = await this.getFullProfile(session.user.id);
 
     if (profile.is_active === false) {
       throw new UnauthorizedException('This account has been deactivated');
     }
+    return this.mapAuthResponse(profile, session);
+  }
 
-    return this.mapAuthResponse(profile, data.session);
+  async login({ email, password }: LoginDto): Promise<AuthResponseDto> {
+    const { data, error } =
+      await createSupabaseSessionClient().auth.signInWithPassword({
+        email,
+        password,
+      });
+
+    if (error || !data.session) {
+      throw new UnauthorizedException(error?.message ?? 'Invalid credentials');
+    }
+    return this.startSession(data.session);
+  }
+
+  /** Access tokens last an hour. This gives a new one without a password. */
+  async refresh(refreshToken: string): Promise<AuthResponseDto> {
+    const { data, error } =
+      await createSupabaseSessionClient().auth.refreshSession({
+        refresh_token: refreshToken,
+      });
+
+    // Nobody should be signed out because Supabase was busy for a moment
+    if (error && (!error.status || error.status >= 429)) {
+      throw new ServiceUnavailableException('Please try again in a moment');
+    }
+    if (error || !data.session) {
+      throw new UnauthorizedException('Your session has ended. Sign in again.');
+    }
+    return this.startSession(data.session);
   }
 
   getMe(user: any): MeResponseDto {

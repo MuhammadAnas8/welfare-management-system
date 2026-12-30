@@ -7,6 +7,10 @@ import { HandCoins, Plus } from "lucide-react";
 import { VoidDialog } from "@/components/forms/void-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { RecordRow } from "@/components/shared/record-row";
+import {
+  ExportButton,
+  type ExportColumn,
+} from "@/components/shared/export-button";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { SearchInput } from "@/components/shared/search-input";
 import { SelectFilter } from "@/components/shared/select-filter";
@@ -17,11 +21,18 @@ import { BranchFilter } from "@/features/branches/components/branch-filter";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermissions } from "@/hooks/use-permissions";
 import { HEAD_OFFICE } from "@/lib/constants/organization";
-import { getPeriodDays, PERIOD_LABELS, type Period } from "@/lib/dates";
+import {
+  formatMonths,
+  getPeriodDays,
+  PERIOD_LABELS,
+  type Period,
+} from "@/lib/dates";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { donationsService } from "@/services/donations.service";
 import type { Donation } from "@/types/api/donations.types";
 
 import { useDonations, useVoidDonation } from "../donations.queries";
+import { PAYMENT_METHOD_LABELS } from "../donations.utils";
 import { DonationActions } from "./donation-actions";
 import { DonationDetailsDialog } from "./donation-details-dialog";
 import { DonationFormDialog } from "./donation-form-dialog";
@@ -65,6 +76,31 @@ const columns: ColumnDef<Donation>[] = [
   },
 ];
 
+const EXPORT_COLUMNS: ExportColumn<Donation>[] = [
+  { header: "Date", value: ({ donation_date }) => donation_date },
+  { header: "Donor", value: ({ donor_name }) => donor_name, width: 28 },
+  { header: "Phone", value: ({ donor_phone }) => donor_phone, width: 18 },
+  { header: "Amount", value: ({ amount }) => amount },
+  { header: "Currency", value: ({ currency }) => currency, width: 10 },
+  {
+    header: "Pays for",
+    value: ({ covers_from, covers_to }) =>
+      covers_from && covers_to
+        ? formatMonths(covers_from, covers_to)
+        : "One-time",
+    width: 24,
+  },
+  {
+    header: "Paid by",
+    value: ({ payment_method }) =>
+      payment_method && PAYMENT_METHOD_LABELS[payment_method],
+    width: 22,
+  },
+  { header: "Given to", value: ({ branch_name }) => branch_name, width: 24 },
+  { header: "Recorded by", value: (row) => row.created_by_name, width: 24 },
+  { header: "Void reason", value: ({ void_reason }) => void_reason, width: 28 },
+];
+
 type OpenDialog =
   | { type: "create" }
   | { type: "details" | "edit" | "void"; donation: Donation };
@@ -77,15 +113,15 @@ export function DonationsView() {
   const [status, setStatus] = useState<"voided">();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
-  const donations = useDonations({
-    page,
+  const filters = {
     ...(branchId === HEAD_OFFICE
-      ? { head_office: true }
+      ? { head_office: true as const }
       : { branch_id: branchId }),
     ...getPeriodDays(period),
     status,
     search: useDebouncedValue(search.trim()) || undefined,
-  });
+  };
+  const donations = useDonations({ ...filters, page });
   const { data: branches = [] } = useAllBranches();
   const voidDonation = useVoidDonation();
   const { isHeadOffice, canRecordInBranch, canManageBranch } = usePermissions();
@@ -180,6 +216,13 @@ export function DonationsView() {
               setStatus(next);
               setPage(1);
             }}
+          />
+          <ExportButton
+            name="Donations"
+            columns={EXPORT_COLUMNS}
+            fetchPage={(paging) =>
+              donationsService.list({ ...filters, ...paging })
+            }
           />
         </FilterBar>
       </div>

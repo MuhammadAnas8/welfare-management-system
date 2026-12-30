@@ -6,12 +6,7 @@ export type ExpenseStatus = "draft" | "pending" | "approved" | "rejected";
 export type ExpenseFilterStatus = ExpenseStatus | "voided";
 export type FundSource = "local" | "ho";
 export type ExpenseCategory =
-  | "medical"
-  | "food"
-  | "education"
-  | "funeral"
-  | "emergency"
-  | "other";
+  "medical" | "food" | "education" | "funeral" | "emergency" | "other";
 
 export interface Expense {
   id: string;

@@ -8,6 +8,7 @@ export const config = {
     isProd: env.NODE_ENV === "production",
     port: env.PORT,
     logLevel: env.LOG_LEVEL,
+    trustProxyHops: env.TRUST_PROXY_HOPS,
   },
 
   supabase: {

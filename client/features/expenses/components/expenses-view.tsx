@@ -8,6 +8,10 @@ import { Plus, Receipt } from "lucide-react";
 import { VoidDialog } from "@/components/forms/void-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { RecordRow } from "@/components/shared/record-row";
+import {
+  ExportButton,
+  type ExportColumn,
+} from "@/components/shared/export-button";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { SearchInput } from "@/components/shared/search-input";
 import { SelectFilter } from "@/components/shared/select-filter";
@@ -19,6 +23,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePermissions } from "@/hooks/use-permissions";
 import { getPeriodDays, PERIOD_LABELS, type Period } from "@/lib/dates";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { expensesService } from "@/services/expenses.service";
 import type {
   Expense,
   ExpenseCategory,
@@ -39,6 +44,28 @@ import {
 } from "../expenses.utils";
 import { ExpenseDetailsDialog } from "./expense-details-dialog";
 import { ExpenseFormDialog } from "./expense-form-dialog";
+
+const EXPORT_COLUMNS: ExportColumn<Expense>[] = [
+  { header: "Date", value: ({ expense_date }) => expense_date },
+  { header: "Number", value: (row) => row.expense_number, width: 20 },
+  { header: "Title", value: ({ title }) => title, width: 28 },
+  { header: "Category", value: (row) => getCategoryLabel(row.category) },
+  { header: "Amount", value: ({ amount }) => amount },
+  { header: "Currency", value: ({ currency }) => currency, width: 10 },
+  {
+    header: "Paid from",
+    value: (row) => FUND_SOURCE_LABELS[row.fund_source],
+    width: 20,
+  },
+  { header: "Branch", value: ({ branch_name }) => branch_name, width: 24 },
+  {
+    header: "Status",
+    value: ({ status, is_voided }) =>
+      EXPENSE_FILTER_LABELS[is_voided ? "voided" : status],
+  },
+  { header: "Description", value: ({ description }) => description, width: 40 },
+  { header: "Recorded by", value: (row) => row.created_by_name, width: 24 },
+];
 
 type OpenDialog =
   | { type: "create" }
@@ -66,14 +93,14 @@ export function ExpensesView() {
   );
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
-  const expenses = useExpenses({
-    page,
+  const filters = {
     branch_id: branchId,
     status,
     category,
     ...getPeriodDays(period),
     search: useDebouncedValue(search.trim()) || undefined,
-  });
+  };
+  const expenses = useExpenses({ ...filters, page });
   const { data: branches = [] } = useAllBranches();
   const rejectExpense = useRejectExpense();
   const voidExpense = useVoidExpense();
@@ -211,6 +238,13 @@ export function ExpensesView() {
               setPeriod(next);
               setPage(1);
             }}
+          />
+          <ExportButton
+            name="Expenses"
+            columns={EXPORT_COLUMNS}
+            fetchPage={(paging) =>
+              expensesService.list({ ...filters, ...paging })
+            }
           />
         </FilterBar>
       </div>

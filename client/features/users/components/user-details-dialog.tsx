@@ -13,7 +13,7 @@ import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { User, UserBranchRole } from "@/types/api/users.types";
 
-import { useUpdateUser } from "../users.queries";
+import { useRenewInviteLink, useUpdateUser } from "../users.queries";
 import {
   BRANCH_ROLE_LABELS,
   canChangeBranchRole,
@@ -28,6 +28,7 @@ interface UserDetailsDialogProps {
   onAddToBranch?: () => void;
   onChangeRole: (role: UserBranchRole) => void;
   onEdit: () => void;
+  onInviteLink: (token: string) => void;
   onDeactivate: () => void;
   onReactivated: () => void;
   onClose: () => void;
@@ -38,6 +39,7 @@ export function UserDetailsDialog({
   onAddToBranch,
   onChangeRole,
   onEdit,
+  onInviteLink,
   onDeactivate,
   onReactivated,
   onClose,
@@ -45,6 +47,7 @@ export function UserDetailsDialog({
   const permissions = usePermissions();
   const actions = getUserActions(user, permissions);
   const updateUser = useUpdateUser();
+  const renewInviteLink = useRenewInviteLink();
 
   const showAddToBranch = actions.canAddToBranch && !!onAddToBranch;
   const hasActions = actions.canEdit || showAddToBranch;
@@ -52,7 +55,12 @@ export function UserDetailsDialog({
   const items: { label: string; value: React.ReactNode }[] = [
     {
       label: "Status",
-      value: <StatusBadge status={user.is_active ? "active" : "inactive"} />,
+      value:
+        user.is_active && !user.has_joined ? (
+          <StatusBadge status="requested" label="Invited" />
+        ) : (
+          <StatusBadge status={user.is_active ? "active" : "inactive"} />
+        ),
     },
   ];
   if (permissions.isHeadOffice) {
@@ -61,7 +69,7 @@ export function UserDetailsDialog({
       value: GLOBAL_ROLE_LABELS[user.global_role],
     });
   }
-  items.push({ label: "Joined", value: formatDate(user.created_at) });
+  items.push({ label: "Added", value: formatDate(user.created_at) });
 
   return (
     <FormDialog
@@ -70,6 +78,24 @@ export function UserDetailsDialog({
       onClose={onClose}
     >
       <DetailList items={items} />
+
+      {actions.canSendLink && (
+        <div className="grid gap-3 rounded-lg bg-muted p-3 text-sm">
+          They have not chosen a password yet. A new link replaces the one you
+          sent before.
+          <SubmitButton
+            variant="outline"
+            isSubmitting={renewInviteLink.isPending}
+            onClick={() =>
+              renewInviteLink.mutate(user.id, {
+                onSuccess: ({ token }) => token && onInviteLink(token),
+              })
+            }
+          >
+            Get a new link
+          </SubmitButton>
+        </div>
+      )}
 
       <SectionCard title="Branches">
         {worksEverywhere(user) || user.branches.length === 0 ? (

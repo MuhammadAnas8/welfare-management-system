@@ -17,6 +17,8 @@ export interface User {
   email: string;
   global_role: GlobalRole;
   is_active: boolean;
+  /** false until they use their invite link */
+  has_joined: boolean;
   created_at: string;
   branches: UserBranchRole[];
 }
@@ -39,11 +41,21 @@ export interface UserListParams extends PaginationParams {
   access?: UserAccess;
 }
 
-export type AssignRoleInput = {
+export interface AssignRoleInput {
+  user_id: string;
   branch_id: string;
   branch_role: BranchRole;
-} & (
-  | { user_id: string; email?: never }
-  /** Adds someone who is not in the branch yet */
-  | { email: string; user_id?: never }
-);
+}
+
+/** Leave out the branch and role for a Head Office admin */
+export interface InviteInput {
+  full_name: string;
+  email: string;
+  branch_id?: string;
+  branch_role?: BranchRole;
+}
+
+export interface InviteLink {
+  /** For the link. null when they already have an account. */
+  token: string | null;
+}

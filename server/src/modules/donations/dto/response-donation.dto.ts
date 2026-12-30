@@ -1,6 +1,7 @@
 // dto/donation-response.dto.ts
 export class DonationResponseDto {
   id!: string;
+  donor_id!: string | null;
   donor_name!: string;
   donor_phone?: string | null;
 
@@ -17,6 +18,9 @@ export class DonationResponseDto {
   /** When the money was given. created_at is when it was recorded. */
   donation_date!: string;
   payment_method!: string | null;
+  /** The months it pays for. null for a one-time donation. */
+  covers_from!: string | null;
+  covers_to!: string | null;
 
   is_voided!: boolean;
   void_reason!: string | null;

@@ -19,6 +19,8 @@ import type { User, UserAccess, UserBranchRole } from "@/types/api/users.types";
 
 import { useRemoveRole, useUpdateUser, useUsers } from "../users.queries";
 import { getAccessSummary } from "../users.utils";
+import { InviteDialog } from "./invite-dialog";
+import { InviteLinkDialog } from "./invite-link-dialog";
 import { UserAccessFilter } from "./user-access-filter";
 import { UserDetailsDialog } from "./user-details-dialog";
 import { UserFormDialog } from "./user-form-dialog";
@@ -26,12 +28,16 @@ import { UserRoleDialog } from "./user-role-dialog";
 
 type OpenDialog =
   | { type: "add" }
+  | { type: "invite-link"; name: string; token: string }
   | { type: "details" | "edit" | "deactivate" | "add-to-branch"; user: User }
   | { type: "role" | "remove-role"; user: User; role: UserBranchRole };
 
 const getName = (user: User) => user.full_name || user.email;
 
 function AccessLabel({ user }: { user: User }) {
+  if (!user.has_joined)
+    return <StatusBadge status="requested" label="Invited" />;
+
   const summary = getAccessSummary(user);
   if (!summary) return <StatusBadge status="pending" label="No access" />;
 
@@ -133,9 +139,9 @@ export function UsersView() {
         title="Users"
         description="See who has access, and to what."
         primaryAction={
-          manageableBranches.length > 0
+          isHeadOffice || manageableBranches.length > 0
             ? {
-                label: "Add to branch",
+                label: "Add person",
                 icon: UserPlus,
                 onClick: () => setDialog({ type: "add" }),
               }
@@ -208,7 +214,7 @@ export function UsersView() {
             : {
                 icon: Users,
                 title: "No people yet",
-                description: "Add someone who has signed up.",
+                description: "Add someone and send them the link.",
               }
         }
         pagination={users.data?.meta}
@@ -216,10 +222,19 @@ export function UsersView() {
       />
 
       {dialog?.type === "add" && (
-        <UserRoleDialog
+        <InviteDialog
           branches={manageableBranches}
           defaultBranchId={branchId}
-          onSaved={closeDialog}
+          onInvited={(name, token) =>
+            setDialog({ type: "invite-link", name, token })
+          }
+          onClose={closeDialog}
+        />
+      )}
+      {dialog?.type === "invite-link" && (
+        <InviteLinkDialog
+          name={dialog.name}
+          token={dialog.token}
           onClose={closeDialog}
         />
       )}
@@ -235,6 +250,13 @@ export function UsersView() {
             setDialog({ type: "role", user: detailsUser, role })
           }
           onEdit={() => setDialog({ type: "edit", user: detailsUser })}
+          onInviteLink={(token) =>
+            setDialog({
+              type: "invite-link",
+              name: getName(detailsUser),
+              token,
+            })
+          }
           onDeactivate={() =>
             setDialog({ type: "deactivate", user: detailsUser })
           }

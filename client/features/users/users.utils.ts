@@ -1,3 +1,4 @@
+import { getWhatsAppUrl } from "@/lib/whatsapp";
 import type { usePermissions } from "@/hooks/use-permissions";
 import type {
   BranchRole,
@@ -44,7 +45,8 @@ export const worksEverywhere = (user: User) =>
 
 /** What the user can open, in a few words. null when that is nothing. */
 export function getAccessSummary(user: User): string | null {
-  if (user.global_role !== "viewer") return GLOBAL_ROLE_LABELS[user.global_role];
+  if (user.global_role !== "viewer")
+    return GLOBAL_ROLE_LABELS[user.global_role];
 
   const [first, ...others] = user.branches;
   if (!first) return null;
@@ -69,6 +71,11 @@ export function getUserActions(
     /** Change the account role, deactivate and reactivate */
     canChangeAccess: canEdit && !isSelf,
     canAddToBranch: user.is_active && !worksEverywhere(user),
+    /** Whoever can manage them can send the link. The server has the last word. */
+    canSendLink:
+      user.is_active &&
+      !user.has_joined &&
+      (canEdit || (!isHeadOffice && user.global_role === "viewer")),
   };
 }
 
@@ -85,12 +92,18 @@ export function canChangeBranchRole(
 }
 
 /** Account roles the signed-in user can give. The current one is always included. */
-export function getGlobalRoleOptions(user: User, { isSuperAdmin }: Permissions) {
+export function getGlobalRoleOptions(
+  user: User,
+  { isSuperAdmin }: Permissions
+) {
   const roles: GlobalRole[] = ["viewer", "admin"];
   if (isSuperAdmin) roles.push("super_admin");
   if (!roles.includes(user.global_role)) roles.push(user.global_role);
 
-  return roles.map((role) => ({ value: role, label: GLOBAL_ROLE_LABELS[role] }));
+  return roles.map((role) => ({
+    value: role,
+    label: GLOBAL_ROLE_LABELS[role],
+  }));
 }
 
 /** Only Head Office can choose a branch's admins */
@@ -98,5 +111,16 @@ export function getBranchRoleOptions({ isHeadOffice }: Permissions) {
   const roles: BranchRole[] = ["branch_editor", "branch_viewer"];
   if (isHeadOffice) roles.push("branch_admin");
 
-  return roles.map((role) => ({ value: role, label: BRANCH_ROLE_LABELS[role] }));
+  return roles.map((role) => ({
+    value: role,
+    label: BRANCH_ROLE_LABELS[role],
+  }));
 }
+
+export const getInviteUrl = (token: string) =>
+  `${window.location.origin}/invite#${token}`;
+
+export const getInviteWhatsAppUrl = (name: string, url: string) =>
+  getWhatsAppUrl(
+    `Assalam o Alaikum ${name}. Open this link to choose your password for Seri Welfare. It works once, for 7 days:\n${url}`
+  );

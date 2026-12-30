@@ -121,44 +121,4 @@ export class SupabaseService {
       timestamp: new Date().toISOString(),
     };
   }
-
-  /**
-   * Reusable voiding logic
-   */
-  async voidRecord<T>(
-    table: string,
-    id: string,
-    reason: string,
-    voidedBy: string,
-  ): Promise<{ data: T; oldData: T }> {
-    const oldData = await this.single<any>(
-      this.service.from(table).select('*').eq('id', id).single(),
-      `Record in ${table} with ID ${id} not found`
-    );
-
-    if (oldData.is_voided) {
-      throw new BadRequestException(`Record in ${table} is already voided`);
-    }
-
-    const { data, error } = await this.service
-      .from(table)
-      .update({
-        is_voided: true,
-        void_reason: reason,
-        voided_by: voidedBy,
-        voided_at: new Date(),
-        updated_at: new Date(),
-      })
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) {
-      this.throwIfRuleBroken(error);
-      this.logger.error(`Supabase Void Error: ${error.message}`, error);
-      throw new InternalServerErrorException(`Failed to void record in ${table}`);
-    }
-
-    return { data: data as T, oldData: oldData as T };
-  }
 }

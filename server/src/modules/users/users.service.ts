@@ -10,20 +10,20 @@ import { UpdateUserDto } from './dto/update-user.dto.js';
 import { AssignUserRoleDto } from './dto/assign-role.dto.js';
 import { User, UserBranchRole } from './interfaces/user.interface.js';
 import { GlobalRole, BranchRole } from './enums/roles.enum.js';
-import { AuditService } from '../../common/audit/audit.service.js';
+import { audited } from '../../common/audit/audited.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
 import { BranchesService } from '../branches/branches.service.js';
 import { UserAccess, UserFilterDto } from './dto/user-filter.dto.js';
 import { UserResponseDto } from './dto/user-response.dto.js';
 
 const ROLES = 'user_branch_roles!user_branch_roles_user_id_fkey';
-const WITH_ROLES = `*, ${ROLES} (*, branches (name))`;
+const WITH_ROLES = `*, ${ROLES} (*, branches (name)),
+  invite:user_invites!user_invites_user_id_fkey (accepted_at)`;
 
 @Injectable()
 export class UsersService {
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
     private readonly branchesService: BranchesService,
   ) {}
@@ -36,6 +36,8 @@ export class UsersService {
       email: u.email,
       global_role: u.global_role,
       is_active: u.is_active,
+      // user_id is unique in user_invites, so this is one object or null
+      has_joined: !u.invite || !!u.invite.accepted_at,
       created_at: u.created_at,
       branches: (u.user_branch_roles || [])
         .filter(
@@ -59,7 +61,7 @@ export class UsersService {
       : this.permissionService.getAuthorizedBranches(user, BranchRole.ADMIN);
   }
 
-  private canAssignRole(
+  canAssignRole(
     currentUser: User,
     branchId: string,
     role: BranchRole,
@@ -160,19 +162,12 @@ export class UsersService {
       this.supabase.service
         .from('users')
         .update(updateDto)
+        .setHeader(...audited(currentUser, 'users', 'UPDATE_PROFILE'))
         .eq('id', id)
         .select()
         .single(),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'UPDATE_PROFILE',
-      'users',
-      id,
-      updateDto,
-      oldData,
-    );
 
     return this.findOne(id);
   }
@@ -197,17 +192,13 @@ export class UsersService {
     }
 
     await this.supabase.query(
-      this.supabase.service.from('user_branch_roles').delete().eq('id', roleId),
+      this.supabase.service
+        .from('user_branch_roles')
+        .delete()
+        .setHeader(...audited(currentUser, 'user_branch_roles', 'REMOVE_ROLE'))
+        .eq('id', roleId),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'REMOVE_ROLE',
-      'user_branch_roles',
-      roleId,
-      null,
-      existingRole,
-    );
 
     return { success: true };
   }
@@ -230,7 +221,7 @@ export class UsersService {
       throw new NotFoundException(
         user_id
           ? 'User not found'
-          : 'No account uses this email. Ask them to sign up first.',
+          : 'No account uses this email. Invite them first.',
       );
     }
     if (user.is_active === false) {
@@ -276,7 +267,7 @@ export class UsersService {
       throw new ForbiddenException("You cannot change this user's role");
     }
 
-    const data = await this.supabase.single<UserBranchRole>(
+    await this.supabase.single<UserBranchRole>(
       this.supabase.service
         .from('user_branch_roles')
         .upsert(
@@ -289,18 +280,11 @@ export class UsersService {
           },
           { onConflict: 'user_id,branch_id' },
         )
+        .setHeader(...audited(currentUser, 'user_branch_roles', 'ASSIGN_ROLE'))
         .select()
         .single(),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'ASSIGN_ROLE',
-      'user_branch_roles',
-      data.id,
-      { branch_id, branch_role, target_user_id: user_id },
-      currentRole,
-    );
 
     return {
       message: 'Role assigned successfully',

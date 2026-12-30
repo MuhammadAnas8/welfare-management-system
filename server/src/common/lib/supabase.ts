@@ -23,6 +23,14 @@ export function getSupabaseServiceRoleClient(): SupabaseClient {
   return serviceRoleClient;
 }
 
+/**
+ * For signing in and renewing. A client remembers the last session and shares
+ * one renewal between callers, so two people must never use the same one.
+ */
+export function createSupabaseSessionClient(): SupabaseClient {
+  return createSupabaseClient(config.supabase.anonKey);
+}
+
 export function getSupabaseAnonClient(): SupabaseClient {
   if (!anonClient) {
     anonClient = createSupabaseClient(

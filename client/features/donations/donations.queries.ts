@@ -36,13 +36,14 @@ export function useCurrencies() {
   });
 }
 
-/** Donations change the balances, so stats are refreshed too. */
+/** Donations change the balances, and until when a donor has paid. */
 function useInvalidateDonations() {
   const queryClient = useQueryClient();
 
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.donations.all }),
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.donors.all }),
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.stats.all }),
     ]);
 }

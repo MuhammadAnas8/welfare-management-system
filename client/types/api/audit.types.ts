@@ -4,6 +4,7 @@ import type { CurrencyCode } from "./donations.types";
 
 export type AuditSubject =
   | "donations"
+  | "donors"
   | "expenses"
   | "transfers"
   | "branches"
@@ -35,7 +36,7 @@ export interface AuditLog {
   received_currency: CurrencyCode | null;
   /** The record before the change */
   old_data: Record<string, unknown> | null;
-  /** Only the fields that were sent */
+  /** Only what changed. Older entries have everything that was sent. */
   new_data: Record<string, unknown> | null;
 }
 

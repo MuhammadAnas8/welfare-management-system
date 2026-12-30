@@ -29,15 +29,18 @@ export interface LoginDto {
   password: string;
 }
 
-export interface SignupDto {
-  name: string;
+/** Who an invite link is for */
+export interface InviteDetails {
+  full_name: string | null;
   email: string;
+}
+
+export interface AcceptInviteInput {
+  token: string;
   password: string;
 }
 
 export interface AuthResponse extends UserProfile {
-  message?: string;
-  accessToken?: string;
-  refreshToken?: string;
-  expiresAt?: number;
+  accessToken: string;
+  refreshToken: string;
 }

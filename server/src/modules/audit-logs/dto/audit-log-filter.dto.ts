@@ -5,6 +5,7 @@ import { BranchFilterDto } from '../../../common/dto/branch-filter.dto.js';
 
 export enum AuditSubject {
   DONATIONS = 'donations',
+  DONORS = 'donors',
   EXPENSES = 'expenses',
   TRANSFERS = 'transfers',
   BRANCHES = 'branches',

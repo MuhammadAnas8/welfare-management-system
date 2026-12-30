@@ -4,7 +4,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
-import { AuditService } from '../../common/audit/audit.service.js';
+import { audited } from '../../common/audit/audited.js';
 import { CreateBranchDto } from './dto/create-branch.dto.js';
 import { UpdateBranchDto } from './dto/update-branch.dto.js';
 import { User, Branch } from '../users/interfaces/user.interface.js';
@@ -25,7 +25,6 @@ const REQUIRED_FIELDS = [
 export class BranchesService {
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly auditService: AuditService,
   ) {}
 
   private mapBranch(b: any): BranchResponseDto {
@@ -159,17 +158,11 @@ export class BranchesService {
           ...dto,
           created_by: currentUser.id,
         })
+        .setHeader(...audited(currentUser, 'branches', 'CREATE'))
         .select()
         .single(),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'CREATE',
-      'branches',
-      data.id,
-      dto,
-    );
 
     return this.findOne(data.id);
   }
@@ -191,19 +184,12 @@ export class BranchesService {
           ...dto,
           updated_at: new Date(),
         })
+        .setHeader(...audited(currentUser, 'branches', 'UPDATE'))
         .eq('id', id)
         .select()
         .single(),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'UPDATE',
-      'branches',
-      id,
-      dto,
-      oldData,
-    );
 
     return this.findOne(data.id);
   }

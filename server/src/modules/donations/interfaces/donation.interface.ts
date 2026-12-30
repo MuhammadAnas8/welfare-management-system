@@ -9,12 +9,16 @@ export interface Donation {
   id: string;
   /** null is Head Office */
   branch_id: string | null;
+  /** null only for donations voided before there were donors */
+  donor_id: string | null;
   donor_name: string;
   donor_phone: string | null;
   amount: number;
   currency: string;
   donation_date: string;
   payment_method: string | null;
+  covers_from: string | null;
+  covers_to: string | null;
   is_voided: boolean;
   void_reason: string | null;
   voided_by: string | null;
@@ -26,12 +30,16 @@ export interface Donation {
 }
 export interface DonationRaw {
   id: string;
+  /** null only for donations voided before there were donors */
+  donor_id: string | null;
   donor_name: string;
   donor_phone: string;
   amount: number;
   currency: string;
   donation_date: string;
   payment_method: string | null;
+  covers_from: string | null;
+  covers_to: string | null;
   is_voided: boolean;
   void_reason: string | null;
   voided_at: string | null;

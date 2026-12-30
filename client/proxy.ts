@@ -1,16 +1,20 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
-const PUBLIC_ROUTES = ['/login', '/signup'];
+const PUBLIC_ROUTES = ['/login'];
+/** Opens for everyone, also when someone else is signed in on this phone */
+const INVITE_ROUTE = '/invite';
 const AUTH_COOKIE = 'vwms_token';
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (pathname === INVITE_ROUTE) return NextResponse.next();
+
   const token = request.cookies.get(AUTH_COOKIE)?.value;
 
   const isPublicRoute = PUBLIC_ROUTES.includes(pathname);
 
-  // 1. If user is authenticated and tries to access public route (login/signup), redirect to dashboard
+  // 1. If user is authenticated and tries to access the login page, redirect to dashboard
   if (token && isPublicRoute) {
     return NextResponse.redirect(new URL('/dashboard', request.url));
   }

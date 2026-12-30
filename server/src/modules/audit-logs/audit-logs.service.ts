@@ -5,9 +5,10 @@ import { FundSource } from '../expenses/enums/expense.enum.js';
 import { AuditLogFilterDto, AuditSubject } from './dto/audit-log-filter.dto.js';
 import { AuditLogResponseDto } from './dto/audit-log-response.dto.js';
 
-/** The tables behind each subject, as AuditService stores them */
+/** The tables behind each subject */
 const TABLES: Record<AuditSubject, string[]> = {
   [AuditSubject.DONATIONS]: ['donations'],
+  [AuditSubject.DONORS]: ['donors'],
   [AuditSubject.EXPENSES]: ['expenses'],
   [AuditSubject.TRANSFERS]: ['donation_transfers'],
   [AuditSubject.BRANCHES]: ['branches'],
@@ -16,7 +17,7 @@ const TABLES: Record<AuditSubject, string[]> = {
 };
 
 /** Without a branch, these belong to Head Office */
-const HELD_BY_HEAD_OFFICE = ['donations', 'opening_balances'];
+const HELD_BY_HEAD_OFFICE = ['donations', 'donors', 'opening_balances'];
 
 const HEAD_OFFICE_CURRENCY = 'PKR';
 
@@ -47,7 +48,7 @@ interface Names {
   users: Map<string, string>;
 }
 
-/** Reads what AuditService writes */
+/** Reads what the audit triggers in the database write */
 @Injectable()
 export class AuditLogsService {
   constructor(private readonly supabase: SupabaseService) {}
@@ -217,6 +218,12 @@ export class AuditLogsService {
   private getTargetId(row: AuditLogRow): string | null {
     if (row.entity_type === 'users') return row.entity_id;
     if (row.entity_type !== 'user_branch_roles') return null;
-    return row.new_data?.target_user_id ?? row.old_data?.user_id ?? null;
+    // Older entries have it as target_user_id
+    return (
+      row.new_data?.target_user_id ??
+      row.new_data?.user_id ??
+      row.old_data?.user_id ??
+      null
+    );
   }
 }

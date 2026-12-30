@@ -9,6 +9,10 @@ import { ConfirmDialog } from "@/components/forms/confirm-dialog";
 import { VoidDialog } from "@/components/forms/void-dialog";
 import { PageHeader } from "@/components/shared/page-header";
 import { RecordRow } from "@/components/shared/record-row";
+import {
+  ExportButton,
+  type ExportColumn,
+} from "@/components/shared/export-button";
 import { FilterBar } from "@/components/shared/filter-bar";
 import { SelectFilter } from "@/components/shared/select-filter";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -19,6 +23,7 @@ import { BranchFilter } from "@/features/branches/components/branch-filter";
 import { useDashboardStats } from "@/features/dashboard/dashboard.queries";
 import { usePermissions } from "@/hooks/use-permissions";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { transfersService } from "@/services/transfers.service";
 import type {
   Transfer,
   TransferFilterStatus,
@@ -31,6 +36,7 @@ import {
 } from "../transfers.queries";
 import {
   formatTransferAmount,
+  getReceiverName,
   getSenderName,
   getTransferTitle,
   TRANSFER_FILTER_LABELS,
@@ -41,6 +47,19 @@ import { ReceiveMoneyDialog } from "./receive-money-dialog";
 import { RequestFundsDialog } from "./request-funds-dialog";
 import { SendMoneyDialog } from "./send-money-dialog";
 import { TransferDetailsDialog } from "./transfer-details-dialog";
+
+const EXPORT_COLUMNS: ExportColumn<Transfer>[] = [
+  { header: "Date", value: ({ submitted_at }) => submitted_at.slice(0, 10) },
+  { header: "From", value: getSenderName, width: 24 },
+  { header: "To", value: getReceiverName, width: 24 },
+  { header: "Sent", value: (row) => row.amount_original },
+  { header: "Currency", value: (row) => row.currency_original, width: 10 },
+  { header: "Received", value: (row) => row.received_amount },
+  { header: "Currency", value: (row) => row.currency_received, width: 10 },
+  { header: "Asked for", value: (row) => row.requested_amount },
+  { header: "Status", value: ({ status }) => TRANSFER_STATUS_LABELS[status] },
+  { header: "Notes", value: ({ notes }) => notes, width: 40 },
+];
 
 type OpenDialog =
   | { type: "send" | "request" }
@@ -61,7 +80,8 @@ export function TransfersView() {
   );
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
 
-  const transfers = useTransfers({ page, branch_id: branchId, status });
+  const filters = { branch_id: branchId, status };
+  const transfers = useTransfers({ ...filters, page });
   const { data: branches = [] } = useAllBranches();
   // Loaded here so the balances are ready when the form opens
   const { data: stats } = useDashboardStats();
@@ -172,6 +192,13 @@ export function TransfersView() {
             setStatus(next);
             setPage(1);
           }}
+        />
+        <ExportButton
+          name="Transfers"
+          columns={EXPORT_COLUMNS}
+          fetchPage={(paging) =>
+            transfersService.list({ ...filters, ...paging })
+          }
         />
       </FilterBar>
 

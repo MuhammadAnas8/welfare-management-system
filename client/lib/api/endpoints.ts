@@ -1,8 +1,15 @@
 export const API_ENDPOINTS = {
   auth: {
     login: "/auth/login",
-    signup: "/auth/signup",
+    refresh: "/auth/refresh",
     me: "/auth/me",
+  },
+
+  invites: {
+    create: "/invites",
+    renewLink: (userId: string) => `/invites/users/${userId}/link`,
+    check: "/invites/check",
+    accept: "/invites/accept",
   },
 
   branches: {
@@ -15,6 +22,11 @@ export const API_ENDPOINTS = {
     detail: (id: string) => `/users/${id}`,
     assignRole: "/users/roles",
     removeRole: (roleId: string) => `/users/roles/${roleId}`,
+  },
+
+  donors: {
+    list: "/donors",
+    detail: (id: string) => `/donors/${id}`,
   },
 
   donations: {

@@ -4,7 +4,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { SupabaseService } from '../../common/supabase/supabase.service.js';
-import { AuditService } from '../../common/audit/audit.service.js';
+import { audited } from '../../common/audit/audited.js';
 import { PermissionService } from '../../common/permissions/permission.service.js';
 import { BranchesService } from '../branches/branches.service.js';
 import { User } from '../users/interfaces/user.interface.js';
@@ -23,11 +23,12 @@ import { DonationFilterDto } from './dto/donation-filter.dto.js';
 import { DonationStatus } from './enums/donation.enum.js';
 import { DonationResponseDto } from './dto/response-donation.dto.js';
 
+const MAX_MONTHS = 36;
+
 @Injectable()
 export class DonationsService {
   constructor(
     private readonly supabase: SupabaseService,
-    private readonly auditService: AuditService,
     private readonly permissionService: PermissionService,
     private readonly branchesService: BranchesService,
   ) {}
@@ -35,6 +36,7 @@ export class DonationsService {
   private mapDonation(d: any): DonationResponseDto {
     return {
       id: d.id,
+      donor_id: d.donor_id,
       donor_name: d.donor_name,
       donor_phone: d.donor_phone,
 
@@ -49,6 +51,8 @@ export class DonationsService {
 
       donation_date: d.donation_date,
       payment_method: d.payment_method,
+      covers_from: d.covers_from,
+      covers_to: d.covers_to,
 
       is_voided: d.is_voided,
       void_reason: d.void_reason,
@@ -93,12 +97,14 @@ export class DonationsService {
       BranchRole.EDITOR,
     ]);
     checkRecordDate(dto.donation_date);
+    this.checkCovers(dto);
     if (dto.branch_id) await this.branchesService.checkActive(dto.branch_id);
 
     const values = { ...dto, created_by: currentUser.id };
     const result = await this.supabase.service
       .from('donations')
       .insert(values)
+      .setHeader(...audited(currentUser, 'donations', 'CREATE'))
       .select()
       .single();
 
@@ -110,13 +116,6 @@ export class DonationsService {
     if (saved) return saved;
     const data = await this.supabase.single<Donation>(result);
 
-    await this.auditService.log(
-      currentUser,
-      'CREATE',
-      'donations',
-      data.id,
-      dto,
-    );
     return data;
   }
 
@@ -125,7 +124,8 @@ export class DonationsService {
       .from('donations')
       .select(
         `
-      id, donor_name, donor_phone, amount, currency, donation_date, payment_method,
+      id, donor_id, donor_name, donor_phone, amount, currency, donation_date,
+      payment_method, covers_from, covers_to,
       is_voided, void_reason, voided_at, created_at,
 
       branch:branches (
@@ -188,6 +188,7 @@ export class DonationsService {
 
     this.checkEditLock(donation);
     checkRecordDate(dto.donation_date);
+    this.checkCovers(dto);
 
     const data = await this.supabase.single<Donation>(
       this.supabase.service
@@ -196,19 +197,12 @@ export class DonationsService {
           ...dto,
           updated_at: new Date(),
         })
+        .setHeader(...audited(currentUser, 'donations', 'UPDATE'))
         .eq('id', id)
         .select()
         .single(),
     );
 
-    await this.auditService.log(
-      currentUser,
-      'UPDATE',
-      'donations',
-      id,
-      dto,
-      donation,
-    );
     return data;
   }
 
@@ -218,22 +212,44 @@ export class DonationsService {
       BranchRole.ADMIN,
     ]);
 
-    const { data, oldData } = await this.supabase.voidRecord<Donation>(
-      'donations',
-      id,
-      dto.reason,
-      currentUser.id,
-    );
+    if (donation.is_voided) {
+      throw new BadRequestException('This donation is already voided');
+    }
 
-    await this.auditService.log(
-      currentUser,
-      'VOID',
-      'donations',
-      id,
-      dto,
-      oldData,
+    return this.supabase.single<Donation>(
+      this.supabase.service
+        .from('donations')
+        .update({
+          is_voided: true,
+          void_reason: dto.reason,
+          voided_by: currentUser.id,
+          voided_at: new Date(),
+          updated_at: new Date(),
+        })
+        .setHeader(...audited(currentUser, 'donations', 'VOID'))
+        .eq('id', id)
+        .eq('is_voided', false)
+        .select()
+        .single(),
     );
+  }
 
-    return data;
+  /** The database checks that no month is paid twice */
+  private checkCovers({ covers_from, covers_to }: UpdateDonationDto) {
+    if (!covers_from && !covers_to) return;
+
+    if (!covers_from || !covers_to || covers_to < covers_from) {
+      throw new BadRequestException('Send the first and the last month');
+    }
+    const [from, to] = [covers_from, covers_to].map((month) => new Date(month));
+    const months =
+      (to.getUTCFullYear() - from.getUTCFullYear()) * 12 +
+      (to.getUTCMonth() - from.getUTCMonth()) +
+      1;
+    if (months > MAX_MONTHS) {
+      throw new BadRequestException(
+        `A donation can pay for ${MAX_MONTHS} months at most`,
+      );
+    }
   }
 }

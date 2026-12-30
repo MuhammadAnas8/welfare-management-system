@@ -9,12 +9,7 @@ export default function LoginPage() {
   return (
     <AuthCard
       title="Welcome back"
-      description="Enter your credentials to access your account"
-      footer={{
-        text: "Don't have an account?",
-        linkText: "Create account",
-        href: "/signup",
-      }}
+      description="New here? Ask an admin for an invite link."
     >
       <LoginForm />
     </AuthCard>

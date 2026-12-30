@@ -58,8 +58,10 @@ beforeEach(async () => {
   // CASCADE would also empty the currencies and rates
   await db.exec(`
     SET session_replication_role = replica;
-    DELETE FROM donations; DELETE FROM expenses; DELETE FROM donation_transfers;
-    DELETE FROM opening_balances; DELETE FROM branches; DELETE FROM users;
+    RESET request.headers; DELETE FROM audit_logs;
+    DELETE FROM donations; DELETE FROM donors; DELETE FROM expenses; DELETE FROM donation_transfers;
+    DELETE FROM opening_balances; DELETE FROM user_invites;
+    DELETE FROM user_branch_roles; DELETE FROM branches; DELETE FROM users;
     DELETE FROM auth.users;
     SET session_replication_role = origin;
   `);
@@ -356,4 +358,134 @@ test('the dashboard and the report agree with the balances', async () => {
   assert.equal(Number(report.head_office.closing), headOffice);
   assert.equal(Number(report.head_office.opening), 5000);
   assert.equal(Number(report.head_office.donated), 3000);
+});
+
+const asUser = (table, ...actions) =>
+  db.query("SELECT set_config('request.headers', $1, false)", [
+    JSON.stringify({
+      'x-audit': JSON.stringify({ user: USER, table, actions }),
+    }),
+  ]);
+const getAudit = async () =>
+  (await db.query('SELECT * FROM audit_logs ORDER BY created_at')).rows;
+const getDonor = async (name) =>
+  (await db.query('SELECT * FROM donor_summaries WHERE name = $1', [name]))
+    .rows[0];
+const covers = (covers_from, covers_to) => ({ covers_from, covers_to });
+
+test('a donation adds its donor, and months are paid once', async () => {
+  await donate(DUBAI, 60, covers('2026-01-01', '2026-06-01'));
+  const ali = await getDonor('Ali');
+  assert.equal(ali.currency, 'AED');
+  assert.equal(ali.paid_until.toISOString().slice(0, 7), '2026-06');
+
+  const again = (from, to) =>
+    donate(DUBAI, 60, { donor_id: ali.id, ...covers(from, to) });
+  await assertRefused(
+    again('2026-06-01', '2026-08-01'),
+    /Ali has already paid for June 2026/,
+  );
+  const next = await again('2026-07-01', '2026-12-01');
+  await assertRefused(
+    update('donations', next, { covers_from: '2026-05-01' }),
+    /already paid for May 2026/,
+  );
+
+  // Voided months can be paid again
+  await update('donations', next, VOIDED);
+  await again('2026-07-01', '2026-09-01');
+  assert.equal(Number((await getDonor('Ali')).donation_count), 2);
+
+  await assert.rejects(again('2026-10-15', '2026-11-01'), { code: '23514' });
+  await assert.rejects(again('2026-11-01', '2026-10-01'), { code: '23514' });
+});
+
+test('the same phone is the same donor, the same name alone is not', async () => {
+  const phone = { donor_phone: '0300 1234567' };
+  await donate(DUBAI, 10, phone);
+  await donate(DUBAI, 10, { donor_phone: '0300-1234567', donor_name: ' ALI ' });
+  await donate(DUBAI, 10);
+  await donate(DUBAI, 10);
+  await donate(LAHORE, 10, phone);
+  const { rows } = await db.query('SELECT count(*)::int AS count FROM donors');
+  assert.equal(rows[0].count, 4);
+});
+
+test('a donor moves without moving money, and is renamed everywhere', async () => {
+  const donation = await donate(DUBAI, 100);
+  await makeOlder('donations', donation, 'edit_locked_at', 1);
+  const { id } = await getDonor('Ali');
+
+  await update('donors', id, { branch_id: LAHORE, name: 'Ali Khan' });
+  assert.equal(await getBalance(DUBAI), 100);
+  const { rows } = await db.query('SELECT donor_name FROM donations');
+  assert.equal(rows[0].donor_name, 'Ali Khan');
+
+  await donate(LAHORE, 5, { donor_id: id });
+  await assertRefused(donate(DUBAI, 5, { donor_id: id }), /another branch/);
+  await assertRefused(update('donations', donation, { amount: 1 }));
+  await assertRefused(update('donations', donation, { donor_name: 'Zaid' }));
+});
+
+test('a change and its audit entry are saved together', async () => {
+  await asUser('donations', 'CREATE');
+  const id = await donate(DUBAI, 100);
+  await asUser('donations', 'UPDATE');
+  await update('donations', id, { amount: 90, donor_name: 'Ali' });
+  // Nothing changed
+  await update('donations', id, { amount: 90, updated_at: new Date() });
+
+  const [created, edited, ...others] = await getAudit();
+  assert.equal(others.length, 0);
+  assert.equal(created.action, 'CREATE');
+  assert.equal(created.branch_id, DUBAI);
+  assert.equal(created.user_id, USER);
+  assert.equal(created.old_data, null);
+  assert.equal(edited.old_data.amount, 100);
+  assert.equal(edited.new_data.amount, 90);
+  assert.equal(edited.new_data.donor_name, undefined);
+
+  // An entry that can't be saved takes the change with it
+  await db.query("SELECT set_config('request.headers', $1, false)", [
+    JSON.stringify({
+      'x-audit': JSON.stringify({
+        user: LAHORE,
+        table: 'donations',
+        actions: ['UPDATE'],
+      }),
+    }),
+  ]);
+  await assert.rejects(update('donations', id, { amount: 80 }), {
+    code: '23503',
+  });
+  assert.equal(await getBalance(DUBAI), 90);
+});
+
+test('an invite stops working when the access changes', async () => {
+  const isOpen = async () =>
+    (await db.query('SELECT expires_at > now() AS open FROM user_invites'))
+      .rows[0].open;
+  const invite = await insert('user_invites', {
+    user_id: USER,
+    token_hash: 'x',
+    expires_at: new Date(Date.now() + 1e9),
+    created_by: USER,
+  });
+  await update('users', USER, { full_name: 'Ali' });
+  assert.equal(await isOpen(), true);
+  await update('users', USER, { global_role: 'admin' });
+  assert.equal(await isOpen(), false);
+
+  await update('user_invites', invite, {
+    expires_at: new Date(Date.now() + 1e9),
+  });
+  const role = await insert('user_branch_roles', {
+    user_id: USER,
+    branch_id: DUBAI,
+    branch_role: 'branch_editor',
+    assigned_by: USER,
+  });
+  assert.equal(await isOpen(), true, 'given by the person with the link');
+  await update('user_branch_roles', role, { assigned_by: null });
+  assert.equal(await isOpen(), false);
 });

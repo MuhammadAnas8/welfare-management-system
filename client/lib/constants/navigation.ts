@@ -2,6 +2,7 @@ import {
   ArrowLeftRight,
   Building2,
   Coins,
+  Contact,
   FileBarChart,
   HandCoins,
   LayoutDashboard,
@@ -44,6 +45,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Operations",
     items: [
       { title: "Donations", url: "/donations", icon: HandCoins, isTab: true },
+      { title: "Donors", url: "/donors", icon: Contact },
       { title: "Expenses", url: "/expenses", icon: Receipt, isTab: true },
       {
         title: "Transfers",

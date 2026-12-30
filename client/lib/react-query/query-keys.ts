@@ -13,9 +13,11 @@ function resourceKeys<Resource extends string>(resource: Resource) {
 export const QUERY_KEYS = {
   auth: {
     me: ["auth", "me"] as const,
+    invite: (token: string) => ["auth", "invite", token] as const,
   },
   branches: resourceKeys("branches"),
   users: resourceKeys("users"),
+  donors: resourceKeys("donors"),
   donations: resourceKeys("donations"),
   currencies: ["currencies"] as const,
   transfers: resourceKeys("transfers"),
